@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, LogOut, PlusCircle, Search, Edit, FileDown, Printer, History, Trash2, ShoppingCart, Settings, Sun, Moon, ClipboardList, Notebook } from 'lucide-react';
+import { ArrowLeft, LogOut, PlusCircle, Search, Edit, FileDown, Printer, History, Trash2, ShoppingCart, Settings, Sun, Moon, ClipboardList, Package, AlertTriangle, Wrench } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Modal from './Modal.jsx';
 import { useTheme } from './ThemeContext.jsx';
@@ -105,6 +105,7 @@ const StockControl = ({ onLogout, currentUser }) => {
   // Modal States
   const [isServiceHistoryModalOpen, setIsServiceHistoryModalOpen] = useState(false);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
+  const [activeStockTab, setActiveStockTab] = useState('products');
   
   // Data States
   const [viewingServiceHistory, setViewingServiceHistory] = useState(null);
@@ -179,7 +180,16 @@ const StockControl = ({ onLogout, currentUser }) => {
     setViewingHistory(null);
   };
 
-  const actionButtonClasses = "w-full inline-flex items-center justify-start gap-3 px-4 py-3 bg-muted hover:bg-accent text-accent-foreground font-medium rounded-lg transition-colors duration-300 text-sm";
+  const handleStockTabKeyDown = (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+
+    event.preventDefault();
+    const nextTab = activeStockTab === 'products' ? 'services' : 'products';
+    setActiveStockTab(nextTab);
+    document.getElementById(`stock-${nextTab}-tab`)?.focus();
+  };
+
+  const actionButtonClasses = "inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-muted hover:bg-accent text-accent-foreground font-medium rounded-lg transition-colors duration-200 text-sm";
 
   const renderProductRow = (item, currentColumns) => {
     const isLowStock = item.emEstoque <= item.qtdaMinima;
@@ -279,158 +289,227 @@ const StockControl = ({ onLogout, currentUser }) => {
       <main id="estoque-non-printable-area" className="container mx-auto px-4 py-8 md:py-16">
         {/* Cabeçalho da página com título e botões de navegação */}
         <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-          <h1 className="text-4xl font-bold text-foreground">Controle de Estoque</h1>
           <div>
+            <p className="text-sm font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Gestão</p>
+            <h1 className="mt-1 text-3xl md:text-4xl font-bold text-foreground">Controle de Estoque</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Acompanhe produtos, serviços e níveis de estoque em um só lugar.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
             {hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS) && (
-              <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors mr-4" title="Gerar Orçamento">
+              <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-500 hover:text-orange-600 dark:text-orange-400 dark:hover:text-orange-300 transition-colors" title="Gerar Orçamento">
                   <ClipboardList size={20} />
                   <span className="hidden sm:inline">Orçamento</span>
               </button>
             )}
 
-            <button onClick={() => navigate('/vendas')} className="inline-flex items-center gap-2 text-blue-400 hover:text-blue-300 transition-colors mr-4" title="Página de Vendas">
+            <button onClick={() => navigate('/vendas')} className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors" title="Página de Vendas">
               <ShoppingCart size={20} />
               <span className="hidden sm:inline">Vendas</span>
             </button>
-            <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-4" title="Ver Site">
+            <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 transition-colors" title="Ver Site">
               <ArrowLeft size={20} />
               <span className="hidden sm:inline">Ver Site</span>
             </a>
             {hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS) && (
-              <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors mr-4" title="Painel de Administração">
+              <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors" title="Painel de Administração">
                 <Settings size={20} />
                 <span className="hidden sm:inline">Administração</span>
               </button>
             )}
-            <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-400 hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
+            <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
                 {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
-            <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors ml-2" title="Sair">
+            <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors" title="Sair">
               <LogOut size={20} />
               <span className="hidden sm:inline">Sair</span>
             </button>
-          </div> {/* Fechamento do div dos botões */}
+          </div>
         </div>
 
-        {/* Painéis de Ação */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-            {/* Painel de Produtos */}
-            <div className="bg-card text-card-foreground p-6 rounded-2xl shadow-lg border-t-4 border-green-500">
-                <h3 className="text-xl font-semibold text-green-600 dark:text-green-400 mb-4">Produtos</h3>
-                <div className="flex flex-col gap-3">
+        <section aria-label="Resumo do estoque" className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <article className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-500/10 text-green-600 dark:text-green-400">
+              <Package size={23} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm text-muted-foreground">Produtos cadastrados</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{productData.estoque.length}</p>
+            </div>
+          </article>
+          <article className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-600 dark:text-red-400">
+              <AlertTriangle size={23} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm text-muted-foreground">Abaixo do mínimo</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{lowStockItems.length}</p>
+            </div>
+          </article>
+          <article className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <Wrench size={23} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-sm text-muted-foreground">Serviços cadastrados</p>
+              <p className="mt-1 text-2xl font-bold text-foreground">{serviceData.servicos.length}</p>
+            </div>
+          </article>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm">
+          <div className="border-b border-border px-4 pt-4 sm:px-6">
+            <div role="tablist" aria-label="Categorias do estoque" aria-orientation="horizontal" className="flex gap-2">
+              <button
+                type="button"
+                id="stock-products-tab"
+                role="tab"
+                aria-selected={activeStockTab === 'products'}
+                aria-controls="stock-tabpanel"
+                tabIndex={activeStockTab === 'products' ? 0 : -1}
+                onClick={() => setActiveStockTab('products')}
+                onKeyDown={handleStockTabKeyDown}
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+                  activeStockTab === 'products'
+                    ? 'border-green-500 text-green-700 dark:text-green-400'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Package size={18} aria-hidden="true" />
+                Produtos
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{productData.estoque.length}</span>
+              </button>
+              <button
+                type="button"
+                id="stock-services-tab"
+                role="tab"
+                aria-selected={activeStockTab === 'services'}
+                aria-controls="stock-tabpanel"
+                tabIndex={activeStockTab === 'services' ? 0 : -1}
+                onClick={() => setActiveStockTab('services')}
+                onKeyDown={handleStockTabKeyDown}
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+                  activeStockTab === 'services'
+                    ? 'border-blue-500 text-blue-700 dark:text-blue-400'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Wrench size={18} aria-hidden="true" />
+                Serviços
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{serviceData.servicos.length}</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="stock-tabpanel"
+            role="tabpanel"
+            aria-labelledby={activeStockTab === 'products' ? 'stock-products-tab' : 'stock-services-tab'}
+            className="p-4 sm:p-6"
+          >
+            {activeStockTab === 'products' ? (
+              <>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-semibold text-green-700 dark:text-green-400">Produtos</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Consulte quantidades, preços e dados dos produtos.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     {currentUser.permissions?.addProduct && (
-                        <button onClick={handleOpenAddModal} className={actionButtonClasses}>
-                            <PlusCircle size={18} /> Adicionar Produto
-                        </button>
+                      <button onClick={handleOpenAddModal} className={actionButtonClasses}>
+                        <PlusCircle size={18} /> Adicionar produto
+                      </button>
                     )}
                     {currentUser.permissions?.exportCsv && (
-                        <button onClick={handleExportCSV} className={actionButtonClasses}>
-                            <FileDown size={18} /> Exportar CSV de Produtos
-                        </button>
+                      <button onClick={handleExportCSV} className={actionButtonClasses}>
+                        <FileDown size={18} /> Exportar CSV
+                      </button>
                     )}
                     <button onClick={handlePrintCompraImediata} className={actionButtonClasses}>
-                        <Printer size={18} /> Imprimir Lista de Compra
+                      <Printer size={18} /> Imprimir lista de compra
                     </button>
+                  </div>
                 </div>
-            </div>
 
-            {/* Painel de Serviços */}
-            <div className="bg-card text-card-foreground p-6 rounded-2xl shadow-lg border-t-4 border-blue-500">
-                <h3 className="text-xl font-semibold text-blue-600 dark:text-blue-400 mb-4">Serviços</h3>
-                <div className="flex flex-col gap-3">
-                    {currentUser.permissions?.addService && (
-                        <button onClick={handleOpenAddServicoModal} className={actionButtonClasses}>
-                            <PlusCircle size={18} /> Adicionar Serviço
-                        </button>
-                    )}
-                </div>
-            </div>
-        </div>
-
-        {/* Card principal que contém a tabela */}
-        <div className="bg-card text-card-foreground p-8 rounded-2xl shadow-xl">
-          <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
-            <h2 className="text-2xl font-semibold text-green-600 dark:text-green-400">Produtos Cadastrados</h2>
-          </div>
-
-          {/* Barra de Busca */}
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 no-print">
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                <Search size={20} className="text-gray-500" />
-              </span>
-              <input
-                type="text"
-                placeholder="Buscar produto..."
-                className="w-full p-3 pl-10 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={showLowStockOnly}
-                onChange={(e) => setShowLowStockOnly(e.target.checked)}
-                className="form-checkbox h-5 w-5 text-primary bg-background border-border rounded focus:ring-ring"
-              />
-              <span className="text-muted-foreground">Mostrar apenas estoque baixo</span>
-            </label>
-          </div>
-
-          {/* Tabela de produtos */}
-          <DataTable
-            columns={columns}
-            data={paginatedEstoque}
-            sortConfig={sortConfig}
-            onSort={handleSort}
-            renderRow={renderProductRow}
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-            onColumnOrderChange={setColumns}
-            noResultsMessage="Nenhum produto encontrado."
-          /> {/* Fim da DataTable de Produtos */}
-        </div>
-      </main>
-
-      {/* Seção de Serviços */}
-      <main className="container mx-auto px-4 py-8 md:py-16 pt-0">
-        <div className="bg-card text-card-foreground p-8 rounded-2xl shadow-xl">
-            <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
-                <h2 className="text-2xl font-semibold text-blue-600 dark:text-blue-400">Serviços Cadastrados</h2>
-            </div>
-
-            {/* Barra de Busca para Serviços */}
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 no-print">
-                <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                        <Search size={20} className="text-gray-500" />
-                    </span>
+                <div className="no-print mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                  <div className="relative w-full md:max-w-sm">
+                    <Search size={19} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <input
-                        type="text"
-                        placeholder="Buscar serviço..."
-                        className="w-full p-3 pl-10 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-                        value={servicoSearchTerm}
-                        onChange={(e) => setServicoSearchTerm(e.target.value)}
+                      type="text"
+                      aria-label="Buscar produto"
+                      placeholder="Buscar produto..."
+                      className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-ring"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
                     />
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showLowStockOnly}
+                      onChange={(e) => setShowLowStockOnly(e.target.checked)}
+                      className="form-checkbox h-4 w-4 rounded border-border bg-background text-primary focus:ring-ring"
+                    />
+                    Mostrar apenas estoque baixo
+                  </label>
                 </div>
-            </div>
 
-            {/* Tabela de Serviços */}
-            <DataTable
-              columns={servicosColumns}
-              data={paginatedServicos}
-              sortConfig={servicoSortConfig}
-              onSort={handleServicoSort}
-              renderRow={renderServiceRow}
-              currentPage={servicoCurrentPage}
-              totalPages={totalServicoPages}
-              onPageChange={setServicoCurrentPage}
-              onColumnOrderChange={setServicosColumns}
-              noResultsMessage="Nenhum serviço encontrado."
-            /> {/* Fim da DataTable de Serviços */}
-        </div> {/* Fim do card de Serviços */}
+                <DataTable
+                  columns={columns}
+                  data={paginatedEstoque}
+                  sortConfig={sortConfig}
+                  onSort={handleSort}
+                  renderRow={renderProductRow}
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  onPageChange={setCurrentPage}
+                  onColumnOrderChange={setColumns}
+                  noResultsMessage="Nenhum produto encontrado."
+                />
+              </>
+            ) : (
+              <>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-semibold text-blue-700 dark:text-blue-400">Serviços</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">Consulte e gerencie os serviços oferecidos.</p>
+                  </div>
+                  {currentUser.permissions?.addService && (
+                    <button onClick={handleOpenAddServicoModal} className={actionButtonClasses}>
+                      <PlusCircle size={18} /> Adicionar serviço
+                    </button>
+                  )}
+                </div>
+
+                <div className="no-print mb-5">
+                  <div className="relative w-full md:max-w-sm">
+                    <Search size={19} aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      aria-label="Buscar serviço"
+                      placeholder="Buscar serviço..."
+                      className="w-full rounded-lg border border-border bg-background py-2.5 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-ring"
+                      value={servicoSearchTerm}
+                      onChange={(e) => setServicoSearchTerm(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <DataTable
+                  columns={servicosColumns}
+                  data={paginatedServicos}
+                  sortConfig={servicoSortConfig}
+                  onSort={handleServicoSort}
+                  renderRow={renderServiceRow}
+                  currentPage={servicoCurrentPage}
+                  totalPages={totalServicoPages}
+                  onPageChange={setServicoCurrentPage}
+                  onColumnOrderChange={setServicosColumns}
+                  noResultsMessage="Nenhum serviço encontrado."
+                />
+              </>
+            )}
+          </div>
+        </section>
       </main>
 
       {/* =================================================================== */}
