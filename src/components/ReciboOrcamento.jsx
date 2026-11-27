@@ -1,67 +1,105 @@
 import React from 'react';
 
-const ReciboOrcamento = ({ orcamentoDetails }) => {
-    if (!orcamentoDetails) return null;
+const currencyFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const statusLabels = {
+    issued: 'Aberto',
+    expired: 'Expirado',
+    converted: 'Convertido em venda',
+};
 
-    const { items, subtotal, total, date, customer, customerPhone, customerEmail, validade, orcamentoCode } = orcamentoDetails;
+const formatMoney = value => {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? currencyFormatter.format(amount) : 'Valor indisponível';
+};
+
+const formatDate = value => {
+    if (!value) return '—';
+    const date = new Date(`${value}T00:00:00`);
+    return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('pt-BR');
+};
+
+const ReciboOrcamento = ({ quote }) => {
+    if (!quote) return null;
+
+    const items = Array.isArray(quote.items) ? quote.items : [];
+    const createdAt = new Date(quote.createdAt);
+    const formattedCreatedAt = Number.isNaN(createdAt.getTime())
+        ? '—'
+        : createdAt.toLocaleString('pt-BR');
 
     return (
-        <div className="p-8 bg-white text-black font-mono text-xs">
-            <div className="text-center mb-6">
-                <h1 className="text-xl font-bold">Boycell</h1>
-                <p className="text-sm font-semibold">ORÇAMENTO</p>
-                {orcamentoCode && <p className="text-xs font-semibold">Cód: {orcamentoCode}</p>}
-            </div>
-            <div className="mb-4">
-                <p>Data: {new Date(date).toLocaleString('pt-BR')}</p>
-                {customer && <p>Cliente: {customer}</p>}
-                {customerPhone && <p>Telefone: {customerPhone}</p>}
-                {customerEmail && <p>Email: {customerEmail}</p>}
-            </div>
-            <table className="w-full mb-4">
+        <div className="bg-white p-8 font-sans text-xs text-black">
+            <header className="mb-6 border-b border-black pb-4 text-center">
+                <h1 className="text-2xl font-bold">Boycell</h1>
+                <p className="mt-1 text-sm font-semibold">ORÇAMENTO</p>
+                <p className="mt-2 font-semibold">Código: {quote.quoteCode || '—'}</p>
+                <p>Status: {statusLabels[quote.status] || 'Aberto'}</p>
+                <p className="mt-1 text-[10px] italic">Este orçamento não é documento fiscal.</p>
+            </header>
+
+            <section className="mb-5 grid grid-cols-2 gap-2">
+                <p>Emitido: {formattedCreatedAt}</p>
+                <p>Válido até: {formatDate(quote.expiresAt)}</p>
+                <p className="col-span-2">Cliente: {quote.customerName || '—'}</p>
+                {quote.customerCpf && <p className="col-span-2">CPF/CNPJ: {quote.customerCpf}</p>}
+                {quote.customerPhone && <p>Telefone: {quote.customerPhone}</p>}
+                {quote.customerEmail && <p>E-mail: {quote.customerEmail}</p>}
+                {quote.sellerName && <p className="col-span-2">Atendente: {quote.sellerName}</p>}
+            </section>
+
+            <table className="mb-5 w-full border-collapse">
                 <thead>
                     <tr className="border-b-2 border-black">
-                        <th className="text-left p-1">Item</th>
-                        <th className="text-center p-1">Qtd</th>
-                        <th className="text-right p-1">Vlr. Unit.</th>
-                        <th className="text-right p-1">Subtotal</th>
+                        <th className="p-2 text-left">Item</th>
+                        <th className="p-2 text-center">Qtd.</th>
+                        <th className="p-2 text-right">Vlr. unitário</th>
+                        <th className="p-2 text-right">Subtotal</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {items.map(item => (
-                        <tr key={`${item.type}-${item.id}`} className="border-b border-dashed border-gray-400">
-                            <td className="p-1 w-1/2 text-left">
-                                {item.nome || item.servico}
-                                {item.tempoDeGarantia > 0 && (
-                                    <span className="block text-gray-600 text-[10px] italic">
-                                        Garantia do serviço/peça: {item.tempoDeGarantia} dias
-                                    </span>
-                                )}
-                            </td>
-                            <td className="text-center p-1">{item.quantity}</td>
-                            <td className="text-right p-1">{item.precoFinal.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-                            <td className="text-right p-1">{(item.precoFinal * item.quantity).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    {items.map((item, index) => {
+                        const quantity = Number(item.quantity);
+                        const unitPrice = Number(item.unitPrice);
+                        const lineTotal = Number.isFinite(quantity) && Number.isFinite(unitPrice)
+                            ? quantity * unitPrice
+                            : null;
+
+                        return (
+                            <tr key={`${item.type}-${item.id ?? item.name}-${index}`} className="border-b border-dashed border-gray-400">
+                                <td className="p-2">
+                                    <span>{item.name || 'Item sem nome'}</span>
+                                    {Number(item.warrantyDays) > 0 && (
+                                        <span className="block text-[10px] text-gray-600">
+                                            Garantia: {Number(item.warrantyDays)} dias
+                                        </span>
+                                    )}
+                                </td>
+                                <td className="p-2 text-center">{Number.isFinite(quantity) ? quantity : '—'}</td>
+                                <td className="p-2 text-right">{formatMoney(item.unitPrice)}</td>
+                                <td className="p-2 text-right">{lineTotal === null ? 'Valor indisponível' : formatMoney(lineTotal)}</td>
+                            </tr>
+                        );
+                    })}
+                    {items.length === 0 && (
+                        <tr>
+                            <td colSpan="4" className="p-4 text-center">Nenhum item informado.</td>
                         </tr>
-                    ))}
+                    )}
                 </tbody>
             </table>
-            <div className="flex justify-end mt-6">
-                <div className="w-1/2 space-y-1">
-                    <div className="flex justify-between">
-                        <span>Subtotal:</span>
-                        <span>{subtotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                    </div>
-                    <div className="flex justify-between font-bold text-sm border-t-2 border-black pt-2 mt-1">
-                        <span>TOTAL:</span>
-                        <span>{total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
-                    </div>
+
+            <div className="ml-auto w-full max-w-xs border-t-2 border-black pt-3">
+                <div className="flex justify-between font-bold text-base">
+                    <span>Total:</span>
+                    <span>{formatMoney(quote.total)}</span>
                 </div>
             </div>
-            <div className="text-center mt-10 text-xs">
-                <p className="font-bold">Este orçamento é válido por {validade} dias.</p>
-                <p>Os valores podem sofrer alteração após o período de validade.</p>
+
+            <footer className="mt-10 border-t border-gray-400 pt-4 text-center">
+                <p className="font-semibold">Este orçamento é válido até {formatDate(quote.expiresAt)}.</p>
+                <p className="mt-1">Os valores e a disponibilidade dos produtos poderão ser confirmados na conversão em venda.</p>
                 <p className="mt-4">Obrigado pela sua preferência!</p>
-            </div>
+            </footer>
         </div>
     );
 };

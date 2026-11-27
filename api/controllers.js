@@ -3,7 +3,9 @@ import {
     authService,
     bannersService,
     clientsService,
+    homepageSettingsService,
     productsService,
+    quotesService,
     reportsService,
     salesService,
     servicesService,
@@ -142,6 +144,17 @@ export const usersController = {
     }),
 };
 
+export const homepageSettingsController = {
+    get: controller(() => homepageSettingsService.get(), {
+        log: 'Erro ao buscar configurações da página inicial:',
+        fallback: 'Erro no servidor ao buscar as configurações da página inicial.',
+    }),
+    update: controller(req => homepageSettingsService.update(req.body, req.user), {
+        log: 'Erro ao atualizar configurações da página inicial:',
+        fallback: 'Erro no servidor ao atualizar as configurações da página inicial.',
+    }),
+};
+
 export const clientsController = {
     list: controller(() => clientsService.list(), {
         log: 'Error fetching clients:',
@@ -176,6 +189,30 @@ export const salesController = {
         log: 'Sale creation error:',
         fallback: 'Erro no servidor ao finalizar a venda.',
         jsonServerError: true,
+    }),
+};
+
+export const quotesController = {
+    catalog: controller(req => quotesService.catalog(req.query), {
+        log: 'Erro ao buscar catálogo para orçamentos:',
+        fallback: 'Erro no servidor ao buscar o catálogo.',
+    }),
+    list: controller(req => quotesService.list(req.query, req.user), {
+        log: 'Erro ao buscar orçamentos:',
+        fallback: 'Erro no servidor ao buscar orçamentos.',
+    }),
+    create: controller(req => quotesService.create(req.body, req.user), {
+        status: 201,
+        log: 'Erro ao criar orçamento:',
+        fallback: 'Erro no servidor ao criar orçamento.',
+    }),
+    delete: controller(req => quotesService.delete(req.params.id), {
+        log: 'Erro ao excluir orçamento:',
+        fallback: 'Erro no servidor ao excluir orçamento.',
+    }),
+    convertToSale: controller(req => quotesService.convertToSale(req.params.id, req.body, req.user), {
+        log: 'Erro ao converter orçamento em venda:',
+        fallback: 'Erro no servidor ao converter orçamento em venda.',
     }),
 };
 

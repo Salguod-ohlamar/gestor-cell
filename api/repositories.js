@@ -1,4 +1,5 @@
 import db from './db.js';
+import { AppError } from './errors.js';
 
 export const query = (text, params) => db.query(text, params);
 
@@ -22,6 +23,15 @@ export const withTransaction = async (operation) => {
 export const productsRepository = {
     async list() {
         const { rows } = await query('SELECT * FROM products ORDER BY nome ASC');
+        return rows;
+    },
+    async listFeatured() {
+        const { rows } = await query(`
+            SELECT id, nome, categoria, marca, preco_final, imagem, destaque
+            FROM products
+            WHERE destaque = TRUE
+            ORDER BY nome ASC
+        `);
         return rows;
     },
     async search(term) {
@@ -65,6 +75,15 @@ export const productsRepository = {
 export const servicesRepository = {
     async list() {
         const { rows } = await query('SELECT * FROM services ORDER BY servico ASC');
+        return rows;
+    },
+    async listFeatured() {
+        const { rows } = await query(`
+            SELECT id, servico, tipo_reparo, preco_final, imagem, destaque
+            FROM services
+            WHERE destaque = TRUE
+            ORDER BY servico ASC
+        `);
         return rows;
     },
     async search(term) {
@@ -127,6 +146,29 @@ export const bannersRepository = {
     },
     async delete(id) {
         return query('DELETE FROM banners WHERE id = $1', [id]);
+    },
+};
+
+export const homepageSettingsRepository = {
+    async get() {
+        const { rows } = await query(`
+            SELECT products_per_category AS "productsPerCategory"
+            FROM homepage_settings
+            WHERE id = 1
+        `);
+        return rows[0] || null;
+    },
+    async updateProductsPerCategory(value, userId) {
+        const { rows } = await query(`
+            INSERT INTO homepage_settings (id, products_per_category, updated_by)
+            VALUES (1, $1, $2)
+            ON CONFLICT (id) DO UPDATE SET
+                products_per_category = EXCLUDED.products_per_category,
+                updated_by = EXCLUDED.updated_by,
+                updated_at = NOW()
+            RETURNING products_per_category AS "productsPerCategory"
+        `, [value, userId]);
+        return rows[0];
     },
 };
 
@@ -238,6 +280,169 @@ export const clientsRepository = {
     },
 };
 
+const createSaleInTransaction = async (client, data, userId, receiptCode) => {
+    let clientId = null;
+    if (data.customerCpf) {
+        const { rows: existingClients } = await client.query(
+            'SELECT id FROM clients WHERE cpf = $1',
+            [data.customerCpf],
+        );
+        if (existingClients.length > 0) {
+            clientId = existingClients[0].id;
+            await client.query(
+                'UPDATE clients SET last_purchase = NOW(), phone = $1, email = $2, name = $3 WHERE id = $4',
+                [data.customerPhone, data.customerEmail, data.customer, clientId],
+            );
+        } else {
+            const { rows } = await client.query(`
+                INSERT INTO clients (name, cpf, phone, email, last_purchase)
+                VALUES ($1, $2, $3, $4, NOW()) RETURNING id
+            `, [data.customer, data.customerCpf, data.customerPhone, data.customerEmail]);
+            clientId = rows[0].id;
+        }
+    }
+
+    const { rows: sales } = await client.query(`
+        INSERT INTO sales (
+            receipt_code, client_id, user_id, vendedor_name, subtotal,
+            discount_percentage, discount_value, total, payment_method
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING id, sale_date
+    `, [
+        receiptCode, clientId, userId, data.vendedor, data.subtotal,
+        data.discountPercentage, data.discountValue, data.total, data.paymentMethod,
+    ]);
+    const sale = sales[0];
+
+    for (const item of data.items) {
+        if (item.type === 'produto') {
+            const { rows: products } = await client.query(
+                'SELECT em_estoque FROM products WHERE id = $1 FOR UPDATE',
+                [item.id],
+            );
+            if (!products[0] || products[0].em_estoque < item.quantity) {
+                throw new AppError(409, `Estoque insuficiente para o produto "${item.nome || item.servico}".`);
+            }
+        }
+
+        await client.query(`
+            INSERT INTO sale_items (sale_id, product_id, service_id, item_type, quantity, item_name, unit_price)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `, [
+            sale.id,
+            item.type === 'produto' ? item.id : null,
+            item.type === 'servico' ? item.id : null,
+            item.type,
+            item.quantity,
+            item.nome || item.servico,
+            item.precoFinal,
+        ]);
+
+        if (item.type === 'produto') {
+            const historyEntry = {
+                data: new Date(),
+                acao: 'Venda Realizada',
+                detalhes: `Venda de ${item.quantity} unidade(s). Venda Cód: ${receiptCode}.`,
+            };
+            await client.query(`
+                UPDATE products SET em_estoque = em_estoque - $1, historico = historico || $2::jsonb
+                WHERE id = $3
+            `, [item.quantity, JSON.stringify(historyEntry), item.id]);
+        }
+    }
+
+    return { id: sale.id, clienteId: clientId, date: sale.sale_date };
+};
+
+const quoteItemQuery = `
+    SELECT
+        qi.product_id AS "productId",
+        qi.service_id AS "serviceId",
+        qi.item_type AS type,
+        qi.item_name AS name,
+        qi.quantity,
+        qi.unit_price AS "unitPrice",
+        qi.warranty_days AS "warrantyDays"
+    FROM quote_items qi
+    WHERE qi.quote_id = $1
+    ORDER BY qi.id ASC
+`;
+
+const quoteSelect = `
+    SELECT
+        q.id,
+        q.quote_code AS "quoteCode",
+        q.user_id AS "userId",
+        q.seller_name AS "sellerName",
+        q.customer_name AS "customerName",
+        q.customer_cpf AS "customerCpf",
+        q.customer_phone AS "customerPhone",
+        q.customer_email AS "customerEmail",
+        q.validity_days AS "validityDays",
+        q.expires_at AS "expiresAt",
+        CASE
+            WHEN q.status = 'issued' AND q.expires_at < CURRENT_DATE THEN 'expired'
+            ELSE q.status
+        END AS status,
+        q.sale_id AS "saleId",
+        q.subtotal,
+        q.total,
+        q.created_at AS "createdAt",
+        COALESCE(
+            json_agg(json_build_object(
+                'id', COALESCE(qi.product_id, qi.service_id),
+                'type', qi.item_type,
+                'name', qi.item_name,
+                'quantity', qi.quantity,
+                'unitPrice', qi.unit_price,
+                'warrantyDays', qi.warranty_days
+            ) ORDER BY qi.id) FILTER (WHERE qi.id IS NOT NULL),
+            '[]'::json
+        ) AS items
+    FROM quotes q
+    LEFT JOIN quote_items qi ON qi.quote_id = q.id
+`;
+
+const mapQuote = row => ({
+    ...row,
+    id: Number(row.id),
+    userId: row.userId === null ? null : Number(row.userId),
+    saleId: row.saleId === null ? null : Number(row.saleId),
+    validityDays: Number(row.validityDays),
+    subtotal: Number(row.subtotal),
+    total: Number(row.total),
+    items: (row.items || []).map(item => ({
+        ...item,
+        id: item.id === null ? null : Number(item.id),
+        quantity: Number(item.quantity),
+        unitPrice: Number(item.unitPrice),
+        warrantyDays: Number(item.warrantyDays),
+    })),
+});
+
+const buildQuoteFilters = ({ userId, search, status }) => {
+    const conditions = [];
+    const params = [];
+    const addParam = value => {
+        params.push(value);
+        return `$${params.length}`;
+    };
+
+    if (userId !== null) conditions.push(`q.user_id = ${addParam(userId)}`);
+    if (search) {
+        const term = addParam(`%${search}%`);
+        conditions.push(`(q.quote_code ILIKE ${term} OR q.customer_name ILIKE ${term} OR COALESCE(q.customer_phone, '') ILIKE ${term})`);
+    }
+    if (status === 'issued') conditions.push(`q.status = 'issued' AND q.expires_at >= CURRENT_DATE`);
+    if (status === 'expired') conditions.push(`q.status = 'issued' AND q.expires_at < CURRENT_DATE`);
+    if (status === 'converted') conditions.push(`q.status = 'converted'`);
+
+    return {
+        where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '',
+        params,
+    };
+};
+
 export const salesRepository = {
     async list(requestingUser) {
         let statement = `
@@ -284,77 +489,205 @@ export const salesRepository = {
         return rows.map(sale => ({ ...sale, total: parseFloat(sale.total) }));
     },
     async create(data, userId, receiptCode) {
+        return withTransaction(client => createSaleInTransaction(client, data, userId, receiptCode));
+    },
+};
+
+export const quotesRepository = {
+    async searchCatalog({ type, search, limit, offset }) {
+        const cte = `
+            WITH catalog AS (
+                SELECT id, 'produto'::text AS type, nome AS name,
+                    COALESCE(categoria, '') AS category, preco_final AS "unitPrice",
+                    COALESCE(tempo_de_garantia, 0) AS "warrantyDays"
+                FROM products
+                UNION ALL
+                SELECT id, 'servico'::text AS type, servico AS name,
+                    COALESCE(tipo_reparo, '') AS category, preco_final AS "unitPrice",
+                    COALESCE(tempo_de_garantia, 0) AS "warrantyDays"
+                FROM services
+            )
+        `;
+        const params = [type, search ? `%${search}%` : null];
+        const filter = `
+            WHERE ($1 = 'all' OR type = $1)
+                AND ($2::text IS NULL OR name ILIKE $2 OR category ILIKE $2)
+        `;
+        const [itemsResult, countResult] = await Promise.all([
+            query(`${cte} SELECT * FROM catalog ${filter} ORDER BY name ASC, type ASC LIMIT $3 OFFSET $4`, [
+                ...params, limit, offset,
+            ]),
+            query(`${cte} SELECT COUNT(*)::int AS total FROM catalog ${filter}`, params),
+        ]);
+        return { items: itemsResult.rows, total: countResult.rows[0].total };
+    },
+    async create(input, requestingUser) {
         return withTransaction(async client => {
-            let clientId = null;
-            if (data.customerCpf) {
-                const { rows: existingClients } = await client.query(
-                    'SELECT id FROM clients WHERE cpf = $1',
-                    [data.customerCpf],
-                );
-                if (existingClients.length > 0) {
-                    clientId = existingClients[0].id;
-                    await client.query(
-                        'UPDATE clients SET last_purchase = NOW(), phone = $1, email = $2, name = $3 WHERE id = $4',
-                        [data.customerPhone, data.customerEmail, data.customer, clientId],
-                    );
-                } else {
-                    const { rows } = await client.query(`
-                        INSERT INTO clients (name, cpf, phone, email, last_purchase)
-                        VALUES ($1, $2, $3, $4, NOW()) RETURNING id
-                    `, [data.customer, data.customerCpf, data.customerPhone, data.customerEmail]);
-                    clientId = rows[0].id;
-                }
-            }
-
-            const { rows: sales } = await client.query(`
-                INSERT INTO sales (
-                    receipt_code, client_id, user_id, vendedor_name, subtotal,
-                    discount_percentage, discount_value, total, payment_method
-                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-                RETURNING id, sale_date
-            `, [
-                receiptCode, clientId, userId, data.vendedor, data.subtotal,
-                data.discountPercentage, data.discountValue, data.total, data.paymentMethod,
+            const productIds = input.items.filter(item => item.type === 'produto').map(item => item.id);
+            const serviceIds = input.items.filter(item => item.type === 'servico').map(item => item.id);
+            const [products, services] = await Promise.all([
+                productIds.length
+                    ? client.query(`
+                        SELECT id, nome AS name, preco_final AS "unitPrice",
+                            COALESCE(tempo_de_garantia, 0) AS "warrantyDays"
+                        FROM products WHERE id = ANY($1::int[]) FOR SHARE
+                    `, [productIds])
+                    : Promise.resolve({ rows: [] }),
+                serviceIds.length
+                    ? client.query(`
+                        SELECT id, servico AS name, preco_final AS "unitPrice",
+                            COALESCE(tempo_de_garantia, 0) AS "warrantyDays"
+                        FROM services WHERE id = ANY($1::int[]) FOR SHARE
+                    `, [serviceIds])
+                    : Promise.resolve({ rows: [] }),
             ]);
-            const sale = sales[0];
+            const catalogByKey = new Map([
+                ...products.rows.map(item => [`produto:${item.id}`, item]),
+                ...services.rows.map(item => [`servico:${item.id}`, item]),
+            ]);
+            const items = input.items.map(item => {
+                const catalogItem = catalogByKey.get(`${item.type}:${item.id}`);
+                if (!catalogItem) {
+                    throw new AppError(409, 'Um ou mais itens não estão mais disponíveis no catálogo.');
+                }
 
-            for (const item of data.items) {
+                const actualPriceCents = Math.round(Number(catalogItem.unitPrice) * 100);
+                if (actualPriceCents !== item.expectedUnitPriceCents) {
+                    throw new AppError(409, `O preço de "${catalogItem.name}" foi atualizado. Remova e adicione o item novamente para revisar o valor.`);
+                }
+
+                return {
+                    ...item,
+                    name: catalogItem.name,
+                    unitPrice: actualPriceCents / 100,
+                    warrantyDays: Number(catalogItem.warrantyDays) || 0,
+                };
+            });
+            const subtotalCents = items.reduce(
+                (total, item) => total + Math.round(item.unitPrice * 100) * item.quantity,
+                0,
+            );
+            if (subtotalCents > 9_999_999_999) {
+                throw new AppError(400, 'O total do orçamento excede o limite permitido.');
+            }
+            const amount = (subtotalCents / 100).toFixed(2);
+            const { rows } = await client.query(`
+                INSERT INTO quotes (
+                    quote_code, user_id, seller_name, customer_name, customer_cpf,
+                    customer_phone, customer_email, validity_days, expires_at, status, subtotal, total
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'issued', $10, $10)
+                RETURNING id
+            `, [
+                input.quoteCode,
+                requestingUser.id,
+                requestingUser.name,
+                input.customerName,
+                input.customerCpf,
+                input.customerPhone,
+                input.customerEmail,
+                input.validityDays,
+                input.expiresAt,
+                amount,
+            ]);
+            const quoteId = rows[0].id;
+
+            for (const item of items) {
                 await client.query(`
-                    INSERT INTO sale_items (sale_id, product_id, service_id, item_type, quantity, item_name, unit_price)
-                    VALUES ($1, $2, $3, $4, $5, $6, $7)
+                    INSERT INTO quote_items (
+                        quote_id, product_id, service_id, item_type, item_name, quantity, unit_price, warranty_days
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
                 `, [
-                    sale.id,
+                    quoteId,
                     item.type === 'produto' ? item.id : null,
                     item.type === 'servico' ? item.id : null,
                     item.type,
+                    item.name,
                     item.quantity,
-                    item.nome || item.servico,
-                    item.precoFinal,
+                    item.unitPrice.toFixed(2),
+                    item.warrantyDays,
                 ]);
-
-                if (item.type === 'produto') {
-                    const { rows: products } = await client.query(
-                        'SELECT em_estoque FROM products WHERE id = $1 FOR UPDATE',
-                        [item.id],
-                    );
-                    if (products[0].em_estoque < item.quantity) {
-                        throw new Error(`Estoque insuficiente para o produto "${item.nome || item.servico}".`);
-                    }
-                    const historyEntry = {
-                        data: new Date(),
-                        acao: 'Venda Realizada',
-                        detalhes: `Venda de ${item.quantity} unidade(s). Venda Cód: ${receiptCode}.`,
-                    };
-                    await client.query(`
-                        UPDATE products SET em_estoque = em_estoque - $1, historico = historico || $2::jsonb
-                        WHERE id = $3
-                    `, [item.quantity, JSON.stringify(historyEntry), item.id]);
-                }
             }
 
-            return { id: sale.id, clienteId: clientId, date: sale.sale_date };
+            return fetchQuoteById(client, quoteId);
         });
     },
+    async list({ userId, search, status, limit, offset }) {
+        const { where, params } = buildQuoteFilters({ userId, search, status });
+        const countPromise = query(`SELECT COUNT(*)::int AS total FROM quotes q ${where}`, params);
+        const pageParams = [...params, limit, offset];
+        const pageQuery = `${quoteSelect} ${where}
+            GROUP BY q.id
+            ORDER BY q.created_at DESC, q.id DESC
+            LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+        const [countResult, quotesResult] = await Promise.all([countPromise, query(pageQuery, pageParams)]);
+        return {
+            quotes: quotesResult.rows.map(mapQuote),
+            total: countResult.rows[0].total,
+        };
+    },
+    async delete(id) {
+        const { rows } = await query(
+            "DELETE FROM quotes WHERE id = $1 AND status <> 'converted' RETURNING id",
+            [id],
+        );
+        return rows[0] || null;
+    },
+    async convertToSale({ id, requestingUser, canViewAll, receiptCode, paymentMethod }) {
+        return withTransaction(async client => {
+            const { rows: quotes } = await client.query(
+                'SELECT *, expires_at < CURRENT_DATE AS expired FROM quotes WHERE id = $1 FOR UPDATE',
+                [id],
+            );
+            const quote = quotes[0];
+            if (!quote) return null;
+            if (!canViewAll && Number(quote.user_id) !== Number(requestingUser.id)) {
+                throw new AppError(404, 'Orçamento não encontrado.');
+            }
+            if (quote.status !== 'issued' || quote.expired) {
+                throw new AppError(409, 'Este orçamento não está mais disponível para conversão.');
+            }
+
+            const { rows: quoteItems } = await client.query(quoteItemQuery, [id]);
+            if (quoteItems.length === 0 || quoteItems.some(item => item.productId === null && item.type === 'produto')) {
+                throw new AppError(409, 'Um produto deste orçamento não está mais disponível para venda.');
+            }
+            if (quoteItems.some(item => item.serviceId === null && item.type === 'servico')) {
+                throw new AppError(409, 'Um serviço deste orçamento não está mais disponível para venda.');
+            }
+
+            const items = quoteItems.map(item => ({
+                id: Number(item.type === 'produto' ? item.productId : item.serviceId),
+                type: item.type,
+                nome: item.name,
+                quantity: Number(item.quantity),
+                precoFinal: Number(item.unitPrice),
+            }));
+            const sale = await createSaleInTransaction(client, {
+                customer: quote.customer_name,
+                customerCpf: quote.customer_cpf,
+                customerPhone: quote.customer_phone,
+                customerEmail: quote.customer_email,
+                vendedor: requestingUser.name,
+                subtotal: quote.subtotal,
+                discountPercentage: 0,
+                discountValue: 0,
+                total: quote.total,
+                paymentMethod,
+                items,
+            }, requestingUser.id, receiptCode);
+            await client.query(
+                "UPDATE quotes SET status = 'converted', sale_id = $1, updated_at = NOW() WHERE id = $2",
+                [sale.id, id],
+            );
+
+            return { quoteId: Number(id), saleId: Number(sale.id), receiptCode };
+        });
+    },
+};
+
+const fetchQuoteById = async (client, id) => {
+    const { rows } = await client.query(`${quoteSelect} WHERE q.id = $1 GROUP BY q.id`, [id]);
+    return rows[0] ? mapQuote(rows[0]) : null;
 };
 
 export const reportsRepository = {

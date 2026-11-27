@@ -5,7 +5,11 @@ import Modal from './Modal.jsx';
 import { useTheme } from './ThemeContext.jsx';
 import { useProductsContext, useServicesContext } from './EstoqueContext.jsx';
 import DataTable from './DataTable.jsx';
-import { ADMINISTRATION_ACCESS_PERMISSION_KEYS, hasAnyPermission } from '../constants/permissions.js';
+import {
+  ADMINISTRATION_ACCESS_PERMISSION_KEYS,
+  hasAnyPermission,
+  QUOTE_ACCESS_PERMISSION_KEYS,
+} from '../constants/permissions.js';
 
 // ===================================================================
 // DEFINIÇÃO DAS COLUNAS DA TABELA
@@ -277,10 +281,12 @@ const StockControl = ({ onLogout, currentUser }) => {
         <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
           <h1 className="text-4xl font-bold text-foreground">Controle de Estoque</h1>
           <div>
-            <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors mr-4" title="Gerar Orçamento">
-                <ClipboardList size={20} />
-                <span className="hidden sm:inline">Orçamento</span>
-            </button>
+            {hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS) && (
+              <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors mr-4" title="Gerar Orçamento">
+                  <ClipboardList size={20} />
+                  <span className="hidden sm:inline">Orçamento</span>
+              </button>
+            )}
 
             <button onClick={() => navigate('/vendas')} className="inline-flex items-center gap-2 text-blue-400 hover:text-blue-300 transition-colors mr-4" title="Página de Vendas">
               <ShoppingCart size={20} />

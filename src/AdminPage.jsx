@@ -6,6 +6,7 @@ import { Toaster, toast } from 'react-hot-toast';
 import Modal from './components/Modal.jsx';
 import ReciboVenda from './components/ReciboVenda.jsx';
 import BannerManager from './components/BannerManager.jsx';
+import HomepageDisplaySettings from './components/HomepageDisplaySettings.jsx';
 import FaqRegras from './components/FaqRegras.jsx';
 import { useAdminContext, useSalesContext } from './components/EstoqueContext.jsx';
 import { useTheme } from './components/ThemeContext.jsx';
@@ -16,6 +17,7 @@ import {
     LOCAL_PERMISSION_KEYS,
     PERMISSION_GROUPS,
     ROLE_LABELS,
+    QUOTE_ACCESS_PERMISSION_KEYS,
     STOCK_ACCESS_PERMISSION_KEYS,
     USER_ROLES,
     getDefaultPermissions,
@@ -90,6 +92,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
     } = useAdminContext();
     const { salesHistory } = useSalesContext();
     const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
+    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
 
     // State and handlers that were in StockControl.jsx
     const [isUserManagementModalOpen, setIsUserManagementModalOpen] = useState(false);
@@ -100,6 +103,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
     const [isUserSalesReportModalOpen, setIsUserSalesReportModalOpen] = useState(false);
     const [isDreModalOpen, setIsDreModalOpen] = useState(false);
     const [isBannerModalOpen, setIsBannerModalOpen] = useState(false);
+    const [isHomepageDisplayModalOpen, setIsHomepageDisplayModalOpen] = useState(false);
     const [isFaqModalOpen, setIsFaqModalOpen] = useState(false);
     const [isChartsModalOpen, setIsChartsModalOpen] = useState(false);
     const [newUserData, setNewUserData] = useState({ name: '', email: '', password: '', title: 'Vendedor' });
@@ -590,6 +594,11 @@ const AdminPage = ({ onLogout, currentUser }) => {
                 <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
                     <h1 className="text-4xl font-bold text-gray-900 dark:text-white">Painel de Administração</h1>
                     <div>
+                        {hasQuotePermission && (
+                            <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors mr-4" title="Orçamentos">
+                                <span>Orçamentos</span>
+                            </button>
+                        )}
                         {hasStockPermission && (
                             <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-4" title="Voltar ao Estoque">
                                 <ArrowLeft size={20} />
@@ -632,6 +641,9 @@ const AdminPage = ({ onLogout, currentUser }) => {
                             <div className="flex flex-col gap-3">
                                 <button onClick={() => setIsBannerModalOpen(true)} className={actionButtonClasses}>
                                     <ImageIcon size={18} /> Gerenciar Banners
+                                </button>
+                                <button onClick={() => setIsHomepageDisplayModalOpen(true)} className={actionButtonClasses}>
+                                    <Settings size={18} /> Exibição de Produtos
                                 </button>
                             </div>
                         </div>
@@ -704,6 +716,10 @@ const AdminPage = ({ onLogout, currentUser }) => {
                     onDelete={handleDeleteBanner}
                     currentUser={currentUser}
                 />
+            </Modal>
+
+            <Modal isOpen={isHomepageDisplayModalOpen} onClose={() => setIsHomepageDisplayModalOpen(false)} size="md">
+                <HomepageDisplaySettings />
             </Modal>
 
             <Modal isOpen={isFaqModalOpen} onClose={() => setIsFaqModalOpen(false)} size="lg">

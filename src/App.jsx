@@ -9,6 +9,7 @@ import ProtectedRoute from './ProtectedRoute.jsx';
 import {
     ADMINISTRATION_ACCESS_PERMISSION_KEYS,
     CLIENT_ACCESS_PERMISSION_KEYS,
+    QUOTE_ACCESS_PERMISSION_KEYS,
     STOCK_ACCESS_PERMISSION_KEYS,
 } from './constants/permissions.js';
 import { getCurrentSession } from './api/auth.js';
@@ -115,6 +116,15 @@ const AppContent = () => {
                     <Route path="/" element={<HomePage onLoginClick={() => setIsLoginModalOpen(true)} />} />
 
                     <Route element={<ProtectedRoute user={currentUser} redirectPath="/" />}>
+                        <Route element={<ProtectedRoute user={currentUser} requiredPermission={QUOTE_ACCESS_PERMISSION_KEYS} redirectPath="/vendas" />}>
+                            <Route path="/orcamento" element={
+                                <BudgetPage
+                                    onLogout={handleLogout}
+                                    currentUser={currentUser}
+                                />
+                            } />
+                        </Route>
+
                         <Route element={<EstoqueProvider currentUser={currentUser} />}>
                             {/* Acessível por todos os usuários logados */}
                             <Route path="/vendas" element={
@@ -124,12 +134,6 @@ const AppContent = () => {
                                 />
                             } />
 
-                            <Route path="/orcamento" element={
-                                <BudgetPage
-                                    onLogout={handleLogout}
-                                    currentUser={currentUser}
-                                />
-                            } />
                             <Route element={<ProtectedRoute user={currentUser} requiredPermission={STOCK_ACCESS_PERMISSION_KEYS} redirectPath="/vendas" />}>
                                 <Route path="/estoque" element={<StockControl onLogout={handleLogout} currentUser={currentUser} />} />
                             </Route>

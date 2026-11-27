@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff, Sun, Moon, Settings } from 'lucide-react';
+import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff, Sun, Moon, Settings, ClipboardList } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal';
@@ -10,6 +10,7 @@ import { searchClientByCpf } from '../api/clients.js';
 import {
     ADMINISTRATION_ACCESS_PERMISSION_KEYS,
     hasAnyPermission,
+    QUOTE_ACCESS_PERMISSION_KEYS,
     STOCK_ACCESS_PERMISSION_KEYS,
 } from '../constants/permissions.js';
 
@@ -377,6 +378,7 @@ const VendasPage = ({ onLogout, currentUser }) => {
 
     const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
     const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
+    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
 
     return (
         <div className="min-h-screen font-sans bg-background text-foreground">
@@ -388,6 +390,12 @@ const VendasPage = ({ onLogout, currentUser }) => {
                     <nav className="container mx-auto flex items-center justify-between p-4">
                         <h1 className="text-2xl font-bold text-foreground">Olá, {currentUser?.name?.split(' ')[0] || 'Vendedor'}!</h1>
                         <div className="flex items-center gap-4">
+                            {hasQuotePermission && (
+                                <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors" title="Orçamentos">
+                                    <ClipboardList size={20} />
+                                    <span className="hidden sm:inline">Orçamentos</span>
+                                </button>
+                            )}
                             {hasStockPermission && (
                                 <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-6" title="Gerenciar Estoque">
                                     <Edit size={20} />

@@ -128,6 +128,30 @@
   animation: fadeIn 0.3s ease-out;
 }
 
+.featured-product-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--featured-card-width);
+  gap: 1.5rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: 0.75rem;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 1023px) {
+  .featured-product-track {
+    grid-auto-columns: minmax(45%, 1fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .featured-product-track {
+    grid-auto-columns: minmax(82%, 1fr);
+  }
+}
+
 
 
 @layer base {

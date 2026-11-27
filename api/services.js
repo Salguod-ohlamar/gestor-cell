@@ -1,12 +1,15 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { randomBytes } from 'node:crypto';
 import { getDefaultPermissions, PERMISSION_GROUPS, USER_ROLES } from './permissions.js';
 import { AppError } from './errors.js';
 import {
     authRepository,
     bannersRepository,
     clientsRepository,
+    homepageSettingsRepository,
     productsRepository,
+    quotesRepository,
     reportsRepository,
     salesRepository,
     servicesRepository,
@@ -67,7 +70,7 @@ const mapPublicService = service => ({
 
 export const productsService = {
     async listPublic() {
-        return (await productsRepository.list()).map(mapPublicProduct);
+        return (await productsRepository.listFeatured()).map(mapPublicProduct);
     },
     async list(user) {
         const includeHistory = user?.permissions?.viewProductHistory === true;
@@ -116,7 +119,7 @@ export const productsService = {
 
 export const servicesService = {
     async listPublic() {
-        return (await servicesRepository.list()).map(mapPublicService);
+        return (await servicesRepository.listFeatured()).map(mapPublicService);
     },
     async list(user) {
         const includeHistory = user?.permissions?.viewServiceHistory === true;
@@ -178,6 +181,32 @@ export const bannersService = {
         const result = await bannersRepository.delete(id);
         if (!result.rowCount) throw new AppError(404, 'Banner não encontrado.');
         return { message: 'Banner excluído com sucesso.' };
+    },
+};
+
+const DEFAULT_PRODUCTS_PER_CATEGORY = 4;
+const MAX_PRODUCTS_PER_CATEGORY = 8;
+
+export const homepageSettingsService = {
+    async get() {
+        const settings = await homepageSettingsRepository.get();
+        return {
+            productsPerCategory: Number(settings?.productsPerCategory) || DEFAULT_PRODUCTS_PER_CATEGORY,
+        };
+    },
+    async update(input, requestingUser) {
+        const productsPerCategory = Number(input?.productsPerCategory);
+        if (!Number.isInteger(productsPerCategory)
+            || productsPerCategory < 1
+            || productsPerCategory > MAX_PRODUCTS_PER_CATEGORY) {
+            throw new AppError(400, 'A quantidade deve estar entre 1 e 8 produtos por categoria.');
+        }
+
+        const settings = await homepageSettingsRepository.updateProductsPerCategory(
+            productsPerCategory,
+            requestingUser.id,
+        );
+        return { productsPerCategory: Number(settings.productsPerCategory) };
     },
 };
 
@@ -341,6 +370,149 @@ export const salesService = {
         const receiptCode = `BC-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
         const sale = await salesRepository.create(input, requestingUser.id, receiptCode);
         return { id: sale.id, receiptCode, clienteId: sale.clienteId, date: sale.date, ...input };
+    },
+};
+
+const parseQuoteItems = items => {
+    if (!Array.isArray(items) || items.length === 0 || items.length > 100) {
+        throw new AppError(400, 'O orçamento deve conter entre 1 e 100 itens.');
+    }
+
+    const normalizedItems = new Map();
+    for (const item of items) {
+        const id = Number(item?.id);
+        const quantity = Number(item?.quantity);
+        const expectedUnitPrice = Number(item?.expectedUnitPrice);
+        if (!['produto', 'servico'].includes(item?.type)
+            || !Number.isSafeInteger(id) || id < 1
+            || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000
+            || !Number.isFinite(expectedUnitPrice) || expectedUnitPrice < 0 || expectedUnitPrice > 99_999_999.99) {
+            throw new AppError(400, 'Um ou mais itens do orçamento são inválidos.');
+        }
+
+        const expectedUnitPriceCents = Math.round(expectedUnitPrice * 100);
+        const key = `${item.type}:${id}`;
+        const existing = normalizedItems.get(key);
+        if (existing && existing.expectedUnitPriceCents !== expectedUnitPriceCents) {
+            throw new AppError(400, 'O mesmo item foi enviado com preços diferentes.');
+        }
+        const nextQuantity = (existing?.quantity || 0) + quantity;
+        if (nextQuantity > 1000) {
+            throw new AppError(400, 'A quantidade de um item não pode ultrapassar 1.000 unidades.');
+        }
+        normalizedItems.set(key, {
+            id,
+            type: item.type,
+            quantity: nextQuantity,
+            expectedUnitPriceCents,
+        });
+    }
+
+    return [...normalizedItems.values()];
+};
+
+const normalizeQuoteInput = input => {
+    const customerName = typeof input?.customerName === 'string' ? input.customerName.trim() : '';
+    const customerCpf = typeof input?.customerCpf === 'string' ? input.customerCpf.trim() : '';
+    const customerPhone = typeof input?.customerPhone === 'string' ? input.customerPhone.trim() : '';
+    const customerEmail = typeof input?.customerEmail === 'string' ? input.customerEmail.trim() : '';
+    const validityDays = Number(input?.validityDays);
+
+    if (!customerName || customerName.length > 255) {
+        throw new AppError(400, 'Informe o nome do cliente (até 255 caracteres).');
+    }
+    if (customerCpf.length > 20 || customerPhone.length > 30 || customerEmail.length > 255) {
+        throw new AppError(400, 'Os dados de contato do cliente excedem o limite permitido.');
+    }
+    if (customerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        throw new AppError(400, 'O e-mail do cliente é inválido.');
+    }
+    if (!Number.isSafeInteger(validityDays) || validityDays < 1 || validityDays > 365) {
+        throw new AppError(400, 'A validade deve ser de 1 a 365 dias.');
+    }
+
+    const createdAt = new Date();
+    const expiresAt = new Date(createdAt);
+    expiresAt.setUTCDate(expiresAt.getUTCDate() + validityDays);
+    const dateStamp = createdAt.toISOString().slice(0, 10).replace(/-/g, '');
+
+    return {
+        customerName,
+        customerCpf: customerCpf || null,
+        customerPhone: customerPhone || null,
+        customerEmail: customerEmail || null,
+        validityDays,
+        expiresAt: expiresAt.toISOString().slice(0, 10),
+        quoteCode: `ORC-${dateStamp}-${randomBytes(6).toString('hex').toUpperCase()}`,
+        items: parseQuoteItems(input?.items),
+    };
+};
+
+const makeReceiptCode = () => {
+    const now = new Date();
+    const dateStamp = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+    ].join('');
+    return `BC-${dateStamp}-${randomBytes(6).toString('hex').toUpperCase()}`;
+};
+
+export const quotesService = {
+    async catalog(query) {
+        const search = typeof query.search === 'string' ? query.search.trim() : '';
+        const type = query.type || 'all';
+        const limit = Number(query.limit || 20);
+        const offset = Number(query.offset || 0);
+        const { items, total } = await quotesRepository.searchCatalog({ type, search, limit, offset });
+        return {
+            items: items.map(item => ({
+                id: Number(item.id),
+                type: item.type,
+                name: item.name,
+                category: item.category,
+                unitPrice: Number(item.unitPrice),
+                warrantyDays: Number(item.warrantyDays) || 0,
+            })),
+            total: Number(total),
+            limit,
+            offset,
+        };
+    },
+    async list(query, requestingUser) {
+        const canViewAll = requestingUser.role === USER_ROLES.ROOT
+            || requestingUser.permissions?.viewAllQuotes === true
+            || requestingUser.permissions?.manageQuotes === true;
+        const result = await quotesRepository.list({
+            userId: canViewAll ? null : requestingUser.id,
+            search: typeof query.search === 'string' ? query.search.trim() : '',
+            status: query.status || 'all',
+            limit: Number(query.limit || 10),
+            offset: Number(query.offset || 0),
+        });
+        return { ...result, total: Number(result.total) };
+    },
+    async create(input, requestingUser) {
+        return quotesRepository.create(normalizeQuoteInput(input), requestingUser);
+    },
+    async delete(id) {
+        const result = await quotesRepository.delete(id);
+        if (!result) throw new AppError(404, 'Orçamento não encontrado ou não pode ser excluído.');
+        return { message: 'Orçamento excluído com sucesso.' };
+    },
+    async convertToSale(id, input, requestingUser) {
+        const canViewAll = requestingUser.role === USER_ROLES.ROOT
+            || requestingUser.permissions?.viewAllQuotes === true
+            || requestingUser.permissions?.manageQuotes === true;
+        const result = await quotesRepository.convertToSale({
+            id,
+            requestingUser,
+            canViewAll,
+            paymentMethod: input.paymentMethod,
+            receiptCode: makeReceiptCode(),
+        });
+        if (!result) throw new AppError(404, 'Orçamento não encontrado.');
+        return result;
     },
 };
 

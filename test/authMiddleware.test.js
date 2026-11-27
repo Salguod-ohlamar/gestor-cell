@@ -24,12 +24,18 @@ let hasPermission;
 let protect;
 let salesRouter;
 let clientsRouter;
+let quotesRouter;
+let homepageSettingsRouter;
 let productsRouter;
 let servicesRouter;
 let productsRepository;
 let servicesRepository;
+let quotesRepository;
+let homepageSettingsRepository;
 let productsService;
 let servicesService;
+let quotesService;
+let homepageSettingsService;
 let usersService;
 let getDefaultPermissions;
 let USER_ROLES;
@@ -38,25 +44,37 @@ let API_PERMISSION_KEYS;
 let LOCAL_PERMISSION_KEYS;
 let ADMINISTRATION_ACCESS_PERMISSION_KEYS;
 let STOCK_ACCESS_PERMISSION_KEYS;
+let QUOTE_ACCESS_PERMISSION_KEYS;
 let hasAnyPermission;
 try {
     ({
         usersRepository,
         productsRepository,
         servicesRepository,
+        quotesRepository,
+        homepageSettingsRepository,
     } = await import('../api/repositories.js'));
     ({ hasPermission, protect } = await import('../api/authMiddleware.js'));
     ({ default: salesRouter } = await import('../api/routes/sales.js'));
     ({ default: clientsRouter } = await import('../api/routes/clients.js'));
+    ({ default: quotesRouter } = await import('../api/routes/quotes.js'));
+    ({ default: homepageSettingsRouter } = await import('../api/routes/homepageSettings.js'));
     ({ default: productsRouter } = await import('../api/routes/products.js'));
     ({ default: servicesRouter } = await import('../api/routes/services.js'));
-    ({ productsService, servicesService, usersService } = await import('../api/services.js'));
+    ({
+        productsService,
+        servicesService,
+        quotesService,
+        homepageSettingsService,
+        usersService,
+    } = await import('../api/services.js'));
     ({
         ADMINISTRATION_ACCESS_PERMISSION_KEYS,
         API_PERMISSION_KEYS,
         LOCAL_PERMISSION_KEYS,
         PERMISSION_GROUPS,
         STOCK_ACCESS_PERMISSION_KEYS,
+        QUOTE_ACCESS_PERMISSION_KEYS,
         getDefaultPermissions,
         hasAnyPermission,
         USER_ROLES,
@@ -106,6 +124,9 @@ test('grants sales and client read defaults to all current roles', () => {
         assert.equal(permissions.viewClients, true);
         assert.equal(permissions.viewProducts, true);
         assert.equal(permissions.viewServices, true);
+        assert.equal(permissions.createQuote, true);
+        assert.equal(permissions.viewAllQuotes, role !== USER_ROLES.USER);
+        assert.equal(permissions.manageQuotes, role !== USER_ROLES.USER);
     }
 });
 
@@ -133,14 +154,22 @@ test('separates local permissions from API permissions', () => {
 
     assert.equal(authorized, false);
     assert.equal(response.statusCode, 500);
+
+    for (const permission of ['createQuote', 'viewAllQuotes', 'manageQuotes']) {
+        assert.equal(API_PERMISSION_KEYS.has(permission), true);
+        assert.equal(LOCAL_PERMISSION_KEYS.has(permission), false);
+    }
 });
 
 test('permission-gated pages accept granular grants for their domains', () => {
     const userManager = { role: USER_ROLES.USER, permissions: { manageUsers: true } };
+    const quoteManager = { role: USER_ROLES.USER, permissions: { manageQuotes: true } };
     const productViewer = { role: USER_ROLES.USER, permissions: { viewProducts: true } };
     const unrelatedUser = { role: USER_ROLES.USER, permissions: { createSale: true } };
 
     assert.equal(hasAnyPermission(userManager, ADMINISTRATION_ACCESS_PERMISSION_KEYS), true);
+    assert.equal(hasAnyPermission(quoteManager, QUOTE_ACCESS_PERMISSION_KEYS), true);
+    assert.equal(hasAnyPermission(quoteManager, ADMINISTRATION_ACCESS_PERMISSION_KEYS), false);
     assert.equal(hasAnyPermission(productViewer, STOCK_ACCESS_PERMISSION_KEYS), true);
     assert.equal(hasAnyPermission(unrelatedUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS), false);
 });
@@ -319,8 +348,10 @@ test('product and service internal reads require API permissions', () => {
 
 test('public product and service responses omit internal fields and history requires its API permission', async () => {
     const originalProductsList = productsRepository.list;
+    const originalFeaturedProductsList = productsRepository.listFeatured;
     const originalServicesList = servicesRepository.list;
-    productsRepository.list = async () => [{
+    const originalFeaturedServicesList = servicesRepository.listFeatured;
+    const productRows = [{
         id: 1,
         nome: 'Test phone',
         categoria: 'Phones',
@@ -336,7 +367,7 @@ test('public product and service responses omit internal fields and history requ
         tempo_de_garantia: 30,
         historico: [{ acao: 'internal change' }],
     }];
-    servicesRepository.list = async () => [{
+    const serviceRows = [{
         id: 2,
         servico: 'Screen repair',
         fornecedor: 'Internal supplier',
@@ -351,6 +382,10 @@ test('public product and service responses omit internal fields and history requ
         tempo_de_garantia: 30,
         historico: [{ acao: 'internal change' }],
     }];
+    productsRepository.list = async () => productRows;
+    productsRepository.listFeatured = async () => productRows;
+    servicesRepository.list = async () => serviceRows;
+    servicesRepository.listFeatured = async () => serviceRows;
 
     try {
         const [publicProduct] = await productsService.listPublic();
@@ -377,7 +412,9 @@ test('public product and service responses omit internal fields and history requ
         assert.equal(serviceWithHistory.historico[0].acao, 'internal change');
     } finally {
         productsRepository.list = originalProductsList;
+        productsRepository.listFeatured = originalFeaturedProductsList;
         servicesRepository.list = originalServicesList;
+        servicesRepository.listFeatured = originalFeaturedServicesList;
     }
 });
 
@@ -397,5 +434,173 @@ test('rejects a valid token when its user no longer exists', async () => {
         assert.equal(response.statusCode, 401);
     } finally {
         usersRepository.findAuthDataById = originalFindAuthDataById;
+    }
+});
+
+test('quote route access uses granular API permissions', () => {
+    const catalog = getRoutePermissionMiddleware(quotesRouter, 'get', '/catalog');
+    const list = getRoutePermissionMiddleware(quotesRouter, 'get', '/');
+    const create = getRoutePermissionMiddleware(quotesRouter, 'post', '/');
+    const convert = getRoutePermissionMiddleware(quotesRouter, 'post', '/:id/convert');
+    const remove = getRoutePermissionMiddleware(quotesRouter, 'delete', '/:id');
+
+    assert.deepEqual(QUOTE_ACCESS_PERMISSION_KEYS, ['createQuote', 'viewAllQuotes', 'manageQuotes']);
+    assert.equal(runPermissionMiddleware(catalog, { createQuote: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(catalog, { viewAllQuotes: true }).response.statusCode, 403);
+    assert.equal(runPermissionMiddleware(list, { createQuote: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(list, { viewAllQuotes: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(list, { createSale: true }).response.statusCode, 403);
+    assert.equal(runPermissionMiddleware(create, { createQuote: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(create, { manageQuotes: true }).response.statusCode, 403);
+    assert.equal(runPermissionMiddleware(convert, { createSale: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(convert, { createQuote: true }).response.statusCode, 403);
+    assert.equal(runPermissionMiddleware(remove, { manageQuotes: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(remove, { viewAllQuotes: true }).response.statusCode, 403);
+});
+
+test('quote APIs return safe catalog fields and scope sellers to their own quotes', async () => {
+    const originalCatalog = quotesRepository.searchCatalog;
+    const originalList = quotesRepository.list;
+    let listParameters;
+    quotesRepository.searchCatalog = async () => ({
+        items: [{
+            id: 8,
+            type: 'produto',
+            name: 'Phone',
+            category: 'Mobile',
+            unitPrice: '1299.90',
+            warrantyDays: 30,
+            supplier: 'private supplier',
+            cost: '100.00',
+        }],
+        total: '1',
+    });
+    quotesRepository.list = async parameters => {
+        listParameters = parameters;
+        return { quotes: [], total: 0 };
+    };
+
+    try {
+        const catalog = await quotesService.catalog({ type: 'all', search: '' });
+        assert.deepEqual(catalog.items, [{
+            id: 8,
+            type: 'produto',
+            name: 'Phone',
+            category: 'Mobile',
+            unitPrice: 1299.9,
+            warrantyDays: 30,
+        }]);
+        assert.equal('supplier' in catalog.items[0], false);
+        await quotesService.list({}, {
+            id: 12,
+            role: USER_ROLES.USER,
+            permissions: { createQuote: true },
+        });
+        assert.equal(listParameters.userId, 12);
+        await quotesService.list({}, {
+            id: 13,
+            role: USER_ROLES.ADMIN,
+            permissions: { viewAllQuotes: true },
+        });
+        assert.equal(listParameters.userId, null);
+    } finally {
+        quotesRepository.searchCatalog = originalCatalog;
+        quotesRepository.list = originalList;
+    }
+});
+
+test('quote creation validates input and sends only normalized item snapshots to persistence', async () => {
+    const originalCreate = quotesRepository.create;
+    let receivedInput;
+    let receivedUser;
+    quotesRepository.create = async (input, user) => {
+        receivedInput = input;
+        receivedUser = user;
+        return { quoteCode: input.quoteCode };
+    };
+    const user = { id: 22, name: 'Seller' };
+    const input = {
+        customerName: '  Cliente  ',
+        customerCpf: '',
+        customerPhone: '(11) 99999-9999',
+        customerEmail: 'cliente@example.com',
+        validityDays: 7,
+        items: [{
+            id: '5',
+            type: 'produto',
+            quantity: 2,
+            expectedUnitPrice: 12.34,
+        }],
+    };
+
+    try {
+        const result = await quotesService.create(input, user);
+        assert.match(result.quoteCode, /^ORC-\d{8}-[A-F0-9]{12}$/);
+        assert.equal(receivedUser, user);
+        assert.equal(receivedInput.customerName, 'Cliente');
+        assert.equal(receivedInput.customerCpf, null);
+        assert.equal(receivedInput.items[0].id, 5);
+        assert.equal(receivedInput.items[0].quantity, 2);
+        assert.equal(receivedInput.items[0].expectedUnitPriceCents, 1234);
+
+        await assert.rejects(
+            quotesService.create({ ...input, items: [{ ...input.items[0], quantity: 0 }] }, user),
+            error => error.status === 400,
+        );
+    } finally {
+        quotesRepository.create = originalCreate;
+    }
+});
+
+test('homepage display settings require banner management permission to update', () => {
+    const updateSettings = getRoutePermissionMiddleware(homepageSettingsRouter, 'put', '/');
+
+    assert.equal(runPermissionMiddleware(updateSettings, { manageBanners: true }).authorized, true);
+    assert.equal(runPermissionMiddleware(updateSettings, { manageBanners: false }).response.statusCode, 403);
+});
+
+test('public product and service listings query only highlighted items', async () => {
+    const originalDatabaseQuery = (await import('../api/db.js')).default.query;
+    const statements = [];
+    const database = (await import('../api/db.js')).default;
+    database.query = async statement => {
+        statements.push(statement);
+        return { rows: [] };
+    };
+
+    try {
+        await productsRepository.listFeatured();
+        await servicesRepository.listFeatured();
+        assert.equal(statements.length, 2);
+        assert.match(statements[0], /WHERE destaque = TRUE/);
+        assert.match(statements[1], /WHERE destaque = TRUE/);
+    } finally {
+        database.query = originalDatabaseQuery;
+    }
+});
+
+test('homepage display setting persists valid quantities and rejects invalid values', async () => {
+    const originalUpdate = homepageSettingsRepository.updateProductsPerCategory;
+    homepageSettingsRepository.updateProductsPerCategory = async (value, userId) => ({
+        productsPerCategory: value,
+        userId,
+    });
+
+    try {
+        const result = await homepageSettingsService.update(
+            { productsPerCategory: 6 },
+            { id: 21 },
+        );
+        assert.deepEqual(result, { productsPerCategory: 6 });
+        await assert.rejects(
+            homepageSettingsService.update({ productsPerCategory: 0 }, { id: 21 }),
+            error => error.status === 400,
+        );
+        await assert.rejects(
+            homepageSettingsService.update({ productsPerCategory: 9 }, { id: 21 }),
+            error => error.status === 400,
+        );
+    } finally {
+        homepageSettingsRepository.updateProductsPerCategory = originalUpdate;
     }
 });

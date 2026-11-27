@@ -42,6 +42,11 @@ export const PERMISSION_GROUPS = {
         title: 'Conteúdo do Site',
         permissions: {
             manageBanners: { label: 'Gerenciar Banners', roles: [USER_ROLES.ROOT, USER_ROLES.USER] },
+        },
+    },
+    quotes: {
+        title: 'Orçamentos',
+        permissions: {
             createQuote: { label: 'Criar Orçamento', roles: [USER_ROLES.ROOT, USER_ROLES.ADMIN, USER_ROLES.USER] },
             viewAllQuotes: { label: 'Visualizar Todos Orçamentos', roles: [USER_ROLES.ROOT, USER_ROLES.ADMIN] },
             manageQuotes: { label: 'Gerenciar Orçamentos (Salvar/Excluir)', roles: [USER_ROLES.ROOT, USER_ROLES.ADMIN] },
@@ -82,6 +87,12 @@ export const CLIENT_ACCESS_PERMISSION_KEYS = Object.freeze([
     'manageClients',
 ]);
 
+export const QUOTE_ACCESS_PERMISSION_KEYS = Object.freeze([
+    'createQuote',
+    'viewAllQuotes',
+    'manageQuotes',
+]);
+
 export const ADMINISTRATION_ACCESS_PERMISSION_KEYS = Object.freeze([
     'viewDashboardCharts',
     'viewSalesHistory',
@@ -112,6 +123,9 @@ export const API_PERMISSION_KEYS = new Set([
     'viewServiceHistory',
     'viewServices',
     'createSale',
+    'createQuote',
+    'viewAllQuotes',
+    'manageQuotes',
     'manageBanners',
     'viewSalesHistory',
     'viewUserSalesReport',
@@ -124,9 +138,6 @@ export const API_PERMISSION_KEYS = new Set([
 
 export const LOCAL_PERMISSION_KEYS = new Set([
     'exportCsv',
-    'createQuote',
-    'viewAllQuotes',
-    'manageQuotes',
     'viewDashboardCharts',
     'viewActivityLog',
     'manageBackup',

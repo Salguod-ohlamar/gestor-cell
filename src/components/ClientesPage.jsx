@@ -8,6 +8,7 @@ import { useTheme } from './ThemeContext.jsx';
 import {
     ADMINISTRATION_ACCESS_PERMISSION_KEYS,
     hasAnyPermission,
+    QUOTE_ACCESS_PERMISSION_KEYS,
     STOCK_ACCESS_PERMISSION_KEYS,
 } from '../constants/permissions.js';
 
@@ -18,6 +19,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
     const { salesHistory } = useSalesContext();
     const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
     const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
+    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -151,6 +153,12 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                 <nav className="container mx-auto flex items-center justify-between p-4">
                     <h1 className="text-2xl font-bold text-white">Gerenciar Clientes</h1>
                     <div className="flex items-center gap-4">
+                        {hasQuotePermission && (
+                            <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors" title="Orçamentos">
+                                <Package size={18} />
+                                <span className="hidden sm:inline">Orçamentos</span>
+                            </button>
+                        )}
                         {hasStockPermission && (
                             <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors" title="Voltar ao Estoque">
                                 <ArrowLeft size={20} />

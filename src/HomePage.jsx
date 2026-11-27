@@ -10,9 +10,13 @@ import WhatsAppButton from './components/WhatsAppButton.jsx';
 import LocationMap from './LocationMap.jsx';
 import BannerCarousel from './components/BannerCarousel.jsx';
 import Modal from './components/Modal.jsx';
+import { DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { listProducts } from './api/products.js';
 import { listServices } from './api/services.js';
 import { listPublicBanners } from './api/banners.js';
+import { getPublicHomepageSettings } from './api/homepageSettings.js';
+
+const DEFAULT_PRODUCTS_PER_CATEGORY = 4;
 
 const navLinksData = [
   { title: 'Início', href: '#inicio' },
@@ -28,20 +32,28 @@ const HomePage = ({ onLoginClick }) => {
     const [loading, setLoading] = useState(true);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isLgpdModalOpen, setIsLgpdModalOpen] = useState(false);
+    const [productsPerCategory, setProductsPerCategory] = useState(DEFAULT_PRODUCTS_PER_CATEGORY);
+    const [selectedCategory, setSelectedCategory] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
 
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
             try {
-                const [loadedBanners, products, services] = await Promise.all([
+                const [loadedBanners, products, services, homepageSettings] = await Promise.all([
                     listPublicBanners().catch(error => {
                         console.error('Erro ao carregar banners:', error);
                         return null;
                     }),
                     listProducts(),
                     listServices(),
+                    getPublicHomepageSettings().catch(error => {
+                        console.error('Erro ao carregar configuração da página inicial:', error);
+                        return { productsPerCategory: DEFAULT_PRODUCTS_PER_CATEGORY };
+                    }),
                 ]);
                 if (loadedBanners) setBanners(loadedBanners);
+                setProductsPerCategory(homepageSettings.productsPerCategory);
 
                 const featuredProducts = products.filter(p => p.destaque === true);
                 const groupedProducts = featuredProducts.reduce((acc, product) => {
@@ -73,6 +85,20 @@ const HomePage = ({ onLoginClick }) => {
         const message = `Olá! Gostaria de saber se o item "${itemName}" no valor de ${itemPrice} está disponível.`;
         const url = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
         window.open(url, '_blank', 'noopener,noreferrer');
+    };
+
+    const productCategories = Object.keys(productsByCategory).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const visibleCategories = selectedCategory
+        ? productCategories.filter(category => category === selectedCategory)
+        : productCategories;
+    const cardWidth = `calc((100% - ${(productsPerCategory - 1) * 1.5}rem) / ${productsPerCategory})`;
+
+    const selectCategory = category => {
+        setSelectedCategory(category);
+        document.getElementById('featured-products-content')?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'start',
+        });
     };
 
     return (
@@ -128,15 +154,73 @@ const HomePage = ({ onLoginClick }) => {
                 <section id="produtos" className="mt-20">
                     <h2 className="text-3xl md:text-4xl font-bold text-center mb-12 text-gray-900 dark:text-white">Nossos <span className="text-green-500 dark:text-green-400">produtos</span></h2>
                     {loading ? (<div className="text-center text-lg text-gray-500 dark:text-gray-400">Carregando produtos...</div>) : (
-                        <div className="space-y-16">
-                            {Object.keys(productsByCategory).length > 0 ? (Object.entries(productsByCategory).map(([category, items]) => (
-                                <div key={category}>
-                                    <h3 className="text-2xl md:text-3xl font-bold mb-8 border-b-2 border-green-500/30 pb-2 text-gray-900 dark:text-white">{category}</h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-                                        {items.map(product => (<ProductCard key={product.id} product={{ type: 'produto', id: product.id, name: product.nome, price: product.precoFinal, image: product.imagem, description: `Marca: ${product.marca}` }} onComprarClick={handleComprarClick} />))}
+                        <div id="featured-products-content" className="grid scroll-mt-24 gap-8 lg:grid-cols-[220px_minmax(0,1fr)]">
+                            {productCategories.length > 0 ? (
+                                <>
+                                    <aside className="self-start lg:sticky lg:top-28">
+                                        <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">Categorias</h3>
+                                        <nav aria-label="Categorias de produtos" className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
+                                            <button
+                                                type="button"
+                                                aria-pressed={selectedCategory === null}
+                                                onClick={() => selectCategory(null)}
+                                                className={`shrink-0 rounded-lg px-4 py-2 text-left text-sm font-medium transition-colors ${selectedCategory === null ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-green-500/10 dark:bg-gray-900 dark:text-gray-200'}`}
+                                            >
+                                                Todas as categorias
+                                            </button>
+                                            {productCategories.map(category => (
+                                                <button
+                                                    key={category}
+                                                    type="button"
+                                                    aria-pressed={selectedCategory === category}
+                                                    onClick={() => selectCategory(category)}
+                                                    className={`shrink-0 rounded-lg px-4 py-2 text-left text-sm font-medium transition-colors ${selectedCategory === category ? 'bg-green-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-green-500/10 dark:bg-gray-900 dark:text-gray-200'}`}
+                                                >
+                                                    {category}
+                                                </button>
+                                            ))}
+                                        </nav>
+                                    </aside>
+                                    <div className="min-w-0 space-y-12">
+                                        {visibleCategories.map(category => (
+                                            <section key={category} aria-label={`Produtos da categoria ${category}`}>
+                                                <div className="mb-5 flex items-center justify-between gap-3 border-b-2 border-green-500/30 pb-2">
+                                                    <h3 className="text-2xl font-bold text-gray-900 dark:text-white">{category}</h3>
+                                                    <span className="text-sm text-gray-500 dark:text-gray-400">
+                                                        {productsByCategory[category].length} produto(s)
+                                                    </span>
+                                                </div>
+                                                <div
+                                                    className="featured-product-track"
+                                                    style={{ '--featured-card-width': cardWidth }}
+                                                    aria-label={`Lista de produtos da categoria ${category}`}
+                                                >
+                                                    {productsByCategory[category].map(product => (
+                                                        <ProductCard
+                                                            key={product.id}
+                                                            product={{
+                                                                type: 'produto',
+                                                                id: product.id,
+                                                                name: product.nome,
+                                                                price: product.precoFinal,
+                                                                image: product.imagem,
+                                                                description: [
+                                                                    product.marca && `Marca: ${product.marca}`,
+                                                                    product.categoria && `Categoria: ${product.categoria}`,
+                                                                ].filter(Boolean).join(' · '),
+                                                            }}
+                                                            onDetailsClick={setSelectedItem}
+                                                            onComprarClick={handleComprarClick}
+                                                        />
+                                                    ))}
+                                                </div>
+                                            </section>
+                                        ))}
                                     </div>
-                                </div>
-                            ))) : (<p className="text-center text-gray-500 dark:text-gray-500">Nenhum produto encontrado no estoque.</p>)}
+                                </>
+                            ) : (
+                                <p className="text-center text-gray-500 dark:text-gray-500 lg:col-span-2">Nenhum produto em destaque no momento.</p>
+                            )}
                         </div>
                     )}
                 </section>
@@ -145,7 +229,7 @@ const HomePage = ({ onLoginClick }) => {
                     <h2 className="text-3xl md:text-4xl font-bold text-center mb-12 text-gray-900 dark:text-white">Conserto de <span className="text-green-500 dark:text-green-400">celulares</span></h2>
                     {loading ? (<div className="text-center text-lg text-gray-500 dark:text-gray-400">Carregando serviços...</div>) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-                            {featuredServices.length > 0 ? (featuredServices.map(service => (<ProductCard key={service.id} product={{ type: 'servico', id: service.id, name: service.servico, price: service.precoFinal, image: service.imagem, description: `Reparo: ${service.tipoReparo}` }} onComprarClick={handleComprarClick} />))) : (<p className="col-span-full text-center text-gray-500 dark:text-gray-500">Nenhum serviço em destaque no momento.</p>)}
+                            {featuredServices.length > 0 ? (featuredServices.map(service => (<ProductCard key={service.id} product={{ type: 'servico', id: service.id, name: service.servico, price: service.precoFinal, image: service.imagem, description: service.tipoReparo ? `Reparo: ${service.tipoReparo}` : '' }} onDetailsClick={setSelectedItem} onComprarClick={handleComprarClick} />))) : (<p className="col-span-full text-center text-gray-500 dark:text-gray-500">Nenhum serviço em destaque no momento.</p>)}
                         </div>
                     )}
                 </section>
@@ -207,6 +291,51 @@ const HomePage = ({ onLoginClick }) => {
 
                     <p className="pt-4">Ao utilizar nossos serviços, você concorda com os termos desta Política de Privacidade.</p>
                 </div>
+            </Modal>
+
+            <Modal isOpen={Boolean(selectedItem)} onClose={() => setSelectedItem(null)} size="lg">
+                {selectedItem && (
+                    <div className="grid gap-6 sm:grid-cols-2">
+                        <div className="sm:col-span-2">
+                            <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                                {selectedItem.name}
+                            </DialogTitle>
+                            <DialogDescription className="sr-only">
+                                Detalhes e preço de {selectedItem.name}.
+                            </DialogDescription>
+                        </div>
+                        <div className="overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-800">
+                            {selectedItem.image ? (
+                                <img
+                                    src={selectedItem.image}
+                                    alt={selectedItem.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-full max-h-[28rem] min-h-64 w-full object-contain"
+                                />
+                            ) : (
+                                <div className="flex min-h-64 items-center justify-center p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    Imagem não cadastrada para este item.
+                                </div>
+                            )}
+                        </div>
+                        <div className="flex flex-col">
+                            <p className="mt-3 text-gray-600 dark:text-gray-300">
+                                {selectedItem.description || 'Consulte a loja para mais informações sobre este item.'}
+                            </p>
+                            <p className="mt-6 text-2xl font-bold text-green-600 dark:text-green-400">
+                                {selectedItem.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </p>
+                            <Button
+                                type="button"
+                                className="mt-auto self-start"
+                                onClick={() => handleComprarClick(selectedItem)}
+                            >
+                                Consultar pelo WhatsApp
+                            </Button>
+                        </div>
+                    </div>
+                )}
             </Modal>
         </div>
     );
