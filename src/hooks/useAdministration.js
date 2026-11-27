@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createUser, deleteUser, listUsers, resetUserPassword, updateUser } from '../api/users.js';
 import { createBanner, deleteBanner, listBanners, updateBanner } from '../api/banners.js';
-import { PERMISSION_GROUPS } from '../constants/permissions.js';
+import { ADMINISTRATION_ACCESS_PERMISSION_KEYS, hasAnyPermission } from '../constants/permissions.js';
 
 export const useAdministration = ({
     currentUser,
@@ -41,7 +41,7 @@ export const useAdministration = ({
 
     useEffect(() => {
         const fetchBanners = async () => {
-            if (currentUser && ['admin', 'root'].includes(currentUser.role)) {
+            if (currentUser?.permissions?.manageBanners === true) {
                 try {
                     setBanners(await listBanners());
                 } catch (error) {
@@ -313,17 +313,7 @@ export const useAdministration = ({
     };
 
     const hasAdminAccessPermission = useMemo(() => {
-        if (!currentUser) return false;
-        if (currentUser.role === 'root' || currentUser.role === 'admin') return true;
-        if (!currentUser.permissions) return false;
-
-        const adminAccessPermissions = [
-            ...Object.keys(PERMISSION_GROUPS.admin.permissions),
-            ...Object.keys(PERMISSION_GROUPS.root.permissions),
-            ...Object.keys(PERMISSION_GROUPS.siteContent.permissions),
-            'manageClients',
-        ];
-        return adminAccessPermissions.some(permission => !!currentUser.permissions[permission]);
+        return hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
     }, [currentUser]);
 
     return {

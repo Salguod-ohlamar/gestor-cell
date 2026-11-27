@@ -1,4 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, Suspense, lazy, useCallback, useEffect } from 'react';
 import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { usePersistedState } from './components/usePersistedState';
@@ -6,6 +6,15 @@ import { ThemeProvider } from './components/ThemeContext.jsx';
 import LoginPage from './components/LoginPage.jsx';
 import Modal from './components/Modal.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
+import {
+    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
+    CLIENT_ACCESS_PERMISSION_KEYS,
+    STOCK_ACCESS_PERMISSION_KEYS,
+} from './constants/permissions.js';
+import { getCurrentSession } from './api/auth.js';
+import { SESSION_EXPIRED_EVENT } from './api/http.js';
+
+const SESSION_CHECK_INTERVAL_MS = 30_000;
 
 // Lazy load pages for better initial performance
 const HomePage = lazy(() => import('./HomePage.jsx'));
@@ -35,11 +44,62 @@ const AppContent = () => {
         }
     };
 
-    const handleLogout = () => {
+    const handleLogout = useCallback(() => {
         localStorage.removeItem('boycell-token'); // Remove o token
         setCurrentUser(null);
         navigate('/');
-    };
+    }, [navigate, setCurrentUser]);
+
+    useEffect(() => {
+        window.addEventListener(SESSION_EXPIRED_EVENT, handleLogout);
+        return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleLogout);
+    }, [handleLogout]);
+
+    useEffect(() => {
+        if (!currentUser) return undefined;
+
+        let isCheckingSession = false;
+        const checkSession = async () => {
+            if (isCheckingSession) return;
+            if (!localStorage.getItem('boycell-token')) {
+                handleLogout();
+                return;
+            }
+
+            isCheckingSession = true;
+            try {
+                const { user } = await getCurrentSession();
+                setCurrentUser(previous => {
+                    if (!previous) return previous;
+                    const permissionsUnchanged = JSON.stringify(previous.permissions) === JSON.stringify(user.permissions);
+                    if (previous.role === user.role && previous.name === user.name && permissionsUnchanged) {
+                        return previous;
+                    }
+                    return { ...previous, ...user };
+                });
+            } catch (error) {
+                if (error.status !== 401) {
+                    console.error('Erro ao validar sessão:', error);
+                }
+            } finally {
+                isCheckingSession = false;
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') checkSession();
+        };
+        const intervalId = window.setInterval(checkSession, SESSION_CHECK_INTERVAL_MS);
+        window.addEventListener('focus', checkSession);
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        checkSession();
+
+        return () => {
+            window.clearInterval(intervalId);
+            window.removeEventListener('focus', checkSession);
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+        };
+    }, [currentUser?.id, handleLogout, setCurrentUser]);
 
     const LoadingFallback = () => (
         <div className="flex justify-center items-center h-screen bg-white dark:bg-gray-950 text-gray-800 dark:text-white text-xl">
@@ -70,10 +130,13 @@ const AppContent = () => {
                                     currentUser={currentUser}
                                 />
                             } />
-                            {/* Rotas para Estoque, Clientes, Admin: Acessíveis por admin e root. */}
-                            <Route element={<ProtectedRoute user={currentUser} allowedRoles={['admin', 'root']} redirectPath="/vendas" />}>
+                            <Route element={<ProtectedRoute user={currentUser} requiredPermission={STOCK_ACCESS_PERMISSION_KEYS} redirectPath="/vendas" />}>
                                 <Route path="/estoque" element={<StockControl onLogout={handleLogout} currentUser={currentUser} />} />
+                            </Route>
+                            <Route element={<ProtectedRoute user={currentUser} requiredPermission={CLIENT_ACCESS_PERMISSION_KEYS} redirectPath="/vendas" />}>
                                 <Route path="/clientes" element={<ClientesPage onLogout={handleLogout} currentUser={currentUser} />} />
+                            </Route>
+                            <Route element={<ProtectedRoute user={currentUser} requiredPermission={ADMINISTRATION_ACCESS_PERMISSION_KEYS} redirectPath="/vendas" />}>
                                 <Route path="/admin" element={<AdminPage onLogout={handleLogout} currentUser={currentUser} />} />
                             </Route>
                         </Route>

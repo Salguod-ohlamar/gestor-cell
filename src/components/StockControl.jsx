@@ -5,6 +5,7 @@ import Modal from './Modal.jsx';
 import { useTheme } from './ThemeContext.jsx';
 import { useProductsContext, useServicesContext } from './EstoqueContext.jsx';
 import DataTable from './DataTable.jsx';
+import { ADMINISTRATION_ACCESS_PERMISSION_KEYS, hasAnyPermission } from '../constants/permissions.js';
 
 // ===================================================================
 // DEFINIÇÃO DAS COLUNAS DA TABELA
@@ -289,7 +290,7 @@ const StockControl = ({ onLogout, currentUser }) => {
               <ArrowLeft size={20} />
               <span className="hidden sm:inline">Ver Site</span>
             </a>
-            {(currentUser.role === 'admin' || currentUser.role === 'root') && (
+            {hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS) && (
               <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors mr-4" title="Painel de Administração">
                 <Settings size={20} />
                 <span className="hidden sm:inline">Administração</span>

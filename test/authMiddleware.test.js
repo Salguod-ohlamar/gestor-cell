@@ -30,11 +30,15 @@ let productsRepository;
 let servicesRepository;
 let productsService;
 let servicesService;
+let usersService;
 let getDefaultPermissions;
 let USER_ROLES;
 let PERMISSION_GROUPS;
 let API_PERMISSION_KEYS;
 let LOCAL_PERMISSION_KEYS;
+let ADMINISTRATION_ACCESS_PERMISSION_KEYS;
+let STOCK_ACCESS_PERMISSION_KEYS;
+let hasAnyPermission;
 try {
     ({
         usersRepository,
@@ -46,12 +50,15 @@ try {
     ({ default: clientsRouter } = await import('../api/routes/clients.js'));
     ({ default: productsRouter } = await import('../api/routes/products.js'));
     ({ default: servicesRouter } = await import('../api/routes/services.js'));
-    ({ productsService, servicesService } = await import('../api/services.js'));
+    ({ productsService, servicesService, usersService } = await import('../api/services.js'));
     ({
+        ADMINISTRATION_ACCESS_PERMISSION_KEYS,
         API_PERMISSION_KEYS,
         LOCAL_PERMISSION_KEYS,
         PERMISSION_GROUPS,
+        STOCK_ACCESS_PERMISSION_KEYS,
         getDefaultPermissions,
+        hasAnyPermission,
         USER_ROLES,
     } = await import('../shared/permissions.js'));
 } finally {
@@ -128,6 +135,16 @@ test('separates local permissions from API permissions', () => {
     assert.equal(response.statusCode, 500);
 });
 
+test('permission-gated pages accept granular grants for their domains', () => {
+    const userManager = { role: USER_ROLES.USER, permissions: { manageUsers: true } };
+    const productViewer = { role: USER_ROLES.USER, permissions: { viewProducts: true } };
+    const unrelatedUser = { role: USER_ROLES.USER, permissions: { createSale: true } };
+
+    assert.equal(hasAnyPermission(userManager, ADMINISTRATION_ACCESS_PERMISSION_KEYS), true);
+    assert.equal(hasAnyPermission(productViewer, STOCK_ACCESS_PERMISSION_KEYS), true);
+    assert.equal(hasAnyPermission(unrelatedUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS), false);
+});
+
 test('refreshes role and permissions from the database before authorization', async () => {
     const originalFindAuthDataById = usersRepository.findAuthDataById;
     usersRepository.findAuthDataById = async id => {
@@ -178,6 +195,10 @@ test('sales and client read routes use distinct permissions from write operation
     const clientsUpdate = getRoutePermissionMiddleware(clientsRouter, 'put', '/:id');
     const clientsDelete = getRoutePermissionMiddleware(clientsRouter, 'delete', '/:id');
 
+    assert.equal(runPermissionMiddleware(clientsList, {
+        viewClients: false,
+        manageClients: true,
+    }).authorized, true);
     assert.equal(runPermissionMiddleware(salesList, {
         viewSalesHistory: true,
         createSale: false,
@@ -206,6 +227,82 @@ test('sales and client read routes use distinct permissions from write operation
         viewClients: true,
         manageClients: false,
     }).response.statusCode, 403);
+});
+
+test('product and service creation use their own permission without requiring read access', () => {
+    const productCreate = getRoutePermissionMiddleware(productsRouter, 'post', '/');
+    const serviceCreate = getRoutePermissionMiddleware(servicesRouter, 'post', '/');
+
+    assert.equal(runPermissionMiddleware(productCreate, {
+        viewProducts: false,
+        addProduct: true,
+    }).authorized, true);
+    assert.equal(runPermissionMiddleware(serviceCreate, {
+        viewServices: false,
+        addService: true,
+    }).authorized, true);
+});
+
+test('users with manageUsers can list, update, and delete regular users', async () => {
+    const originalList = usersRepository.list;
+    const originalFindById = usersRepository.findById;
+    const originalFindEmailExceptId = usersRepository.findEmailExceptId;
+    const originalUpdate = usersRepository.update;
+    const originalDelete = usersRepository.delete;
+    const manager = { id: 10, role: USER_ROLES.USER, permissions: { manageUsers: true } };
+    let updatedFields;
+    let deletedId;
+
+    usersRepository.list = async requestingUser => {
+        assert.equal(requestingUser, manager);
+        return [{ id: 11, role: USER_ROLES.USER }];
+    };
+    usersRepository.findById = async id => ({ id, role: USER_ROLES.USER, name: 'Regular User' });
+    usersRepository.findEmailExceptId = async () => null;
+    usersRepository.update = async (id, fields) => {
+        updatedFields = fields;
+        return { id, role: USER_ROLES.USER, name: fields.values[0] };
+    };
+    usersRepository.delete = async id => { deletedId = id; };
+
+    try {
+        await assert.rejects(
+            usersService.list({ role: USER_ROLES.USER, permissions: {} }),
+            error => error.status === 403,
+        );
+        assert.deepEqual(await usersService.list(manager), [{ id: 11, role: USER_ROLES.USER }]);
+        const updated = await usersService.update(11, { name: 'Updated user' }, manager);
+        assert.equal(updated.name, 'Updated user');
+        assert.deepEqual(updatedFields.assignments, ['name = $1']);
+        assert.deepEqual(updatedFields.values, ['Updated user']);
+        assert.deepEqual(await usersService.delete(11, manager), { message: 'Usuário "Regular User" excluído com sucesso.' });
+        assert.equal(deletedId, 11);
+    } finally {
+        usersRepository.list = originalList;
+        usersRepository.findById = originalFindById;
+        usersRepository.findEmailExceptId = originalFindEmailExceptId;
+        usersRepository.update = originalUpdate;
+        usersRepository.delete = originalDelete;
+    }
+});
+
+test('user managers cannot modify or delete administrator accounts', async () => {
+    const originalFindById = usersRepository.findById;
+    usersRepository.findById = async id => ({ id, role: USER_ROLES.ADMIN, name: 'Admin' });
+
+    try {
+        const manager = { id: 10, role: USER_ROLES.USER, permissions: { manageUsers: true } };
+        await assert.rejects(
+            usersService.update(11, { name: 'Changed' }, manager),
+            error => error.status === 403,
+        );
+        await assert.rejects(
+            usersService.delete(11, manager),
+            error => error.status === 403,
+        );
+    } finally {
+        usersRepository.findById = originalFindById;
+    }
 });
 
 test('product and service internal reads require API permissions', () => {

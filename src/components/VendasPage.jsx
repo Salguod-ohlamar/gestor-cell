@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff, Sun, Moon } from 'lucide-react';
+import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff, Sun, Moon, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal';
@@ -7,6 +7,11 @@ import { useProductsContext, useSalesContext, useServicesContext } from './Estoq
 import { useTheme } from './ThemeContext.jsx';
 import { validateCPF, validatePhone } from './formatters.js';
 import { searchClientByCpf } from '../api/clients.js';
+import {
+    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
+    hasAnyPermission,
+    STOCK_ACCESS_PERMISSION_KEYS,
+} from '../constants/permissions.js';
 
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
     const Icon = icon;
@@ -230,6 +235,8 @@ const VendasPage = ({ onLogout, currentUser }) => {
     }, [subtotalCarrinho, discount]);
 
     const handleFinalizarVenda = async () => {
+        if (currentUser?.permissions?.createSale !== true) return;
+
         if (carrinho.length === 0) {
             console.error("O carrinho está vazio.");
             return;
@@ -368,6 +375,9 @@ const VendasPage = ({ onLogout, currentUser }) => {
         );
     }, [servicos, servicoSearchTerm]);
 
+    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
+    const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
+
     return (
         <div className="min-h-screen font-sans bg-background text-foreground">
             <div id="recibo-printable-area" className="hidden">
@@ -378,10 +388,16 @@ const VendasPage = ({ onLogout, currentUser }) => {
                     <nav className="container mx-auto flex items-center justify-between p-4">
                         <h1 className="text-2xl font-bold text-foreground">Olá, {currentUser?.name?.split(' ')[0] || 'Vendedor'}!</h1>
                         <div className="flex items-center gap-4">
-                            {(currentUser?.role === 'admin' || currentUser?.role === 'root') && (
+                            {hasStockPermission && (
                                 <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-6" title="Gerenciar Estoque">
                                     <Edit size={20} />
                                     <span className="hidden sm:inline">Gerenciar Estoque</span>
+                                </button>
+                            )}
+                            {hasAdminPermission && (
+                                <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors mr-6" title="Painel de Administração">
+                                    <Settings size={20} />
+                                    <span className="hidden sm:inline">Administração</span>
                                 </button>
                             )}
                             <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-400 hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
@@ -544,13 +560,15 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                     <span>Total:</span>
                                     <span className="text-green-400">{totalCarrinho.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</span>
                                 </div>
-                                <button 
-                                    onClick={handleFinalizarVenda}
-                                    className="w-full mt-4 px-4 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed"
-                                    disabled={carrinho.length === 0}
-                                >
-                                    Finalizar Venda
-                                </button>
+                                {currentUser?.permissions?.createSale === true && (
+                                    <button
+                                        onClick={handleFinalizarVenda}
+                                        className="w-full mt-4 px-4 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors duration-300 disabled:bg-gray-600 disabled:cursor-not-allowed"
+                                        disabled={carrinho.length === 0}
+                                    >
+                                        Finalizar Venda
+                                    </button>
+                                )}
                             </div>
                         </div>
 
@@ -592,9 +610,11 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                                         <p className="font-semibold truncate text-foreground">{p.nome}</p>
                                                         <p className="text-sm text-muted-foreground">{p.precoFinal.toLocaleString('pt-BR', { style: 'currency', 'currency': 'BRL' })} | Em Estoque: {Number(p.emEstoque)}</p>
                                                     </div>
-                                                    <button onClick={() => addToCart(p, 'produto')} className="px-3 py-1 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 flex-shrink-0">
-                                                        Adicionar
-                                                    </button>
+                                                    {currentUser?.permissions?.createSale === true && (
+                                                        <button onClick={() => addToCart(p, 'produto')} className="px-3 py-1 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 flex-shrink-0">
+                                                            Adicionar
+                                                        </button>
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>
@@ -620,9 +640,11 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                                         <p className="font-semibold truncate text-foreground">{s.servico}</p>
                                                         <p className="text-sm text-muted-foreground">{s.precoFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                                     </div>
-                                                    <button onClick={() => addToCart(s, 'servico')} className="px-3 py-1 bg-blue-600 text-white rounded-full text-sm font-semibold hover:bg-blue-700 flex-shrink-0">
-                                                        Adicionar
-                                                    </button>
+                                                    {currentUser?.permissions?.createSale === true && (
+                                                        <button onClick={() => addToCart(s, 'servico')} className="px-3 py-1 bg-blue-600 text-white rounded-full text-sm font-semibold hover:bg-blue-700 flex-shrink-0">
+                                                            Adicionar
+                                                        </button>
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>

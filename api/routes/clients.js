@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { clientsController } from '../controllers.js';
-import { hasPermission, protect } from '../authMiddleware.js';
+import { hasAnyPermission, hasPermission, protect } from '../authMiddleware.js';
 import { validateBodyFields, validateQueryFields } from '../validators.js';
 
 const router = Router();
 
-router.get('/', protect, hasPermission('viewClients'), clientsController.list);
+router.get('/', protect, hasAnyPermission('viewClients', 'manageClients'), clientsController.list);
 router.post(
     '/',
     protect,
@@ -24,7 +24,7 @@ router.delete('/:id', protect, hasPermission('manageClients'), clientsController
 router.get(
     '/search',
     protect,
-    hasPermission('viewClients'),
+    hasAnyPermission('viewClients', 'manageClients'),
     validateQueryFields(['cpf'], 'CPF/CNPJ é obrigatório para a busca.'),
     clientsController.search,
 );

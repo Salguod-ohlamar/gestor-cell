@@ -11,3 +11,5 @@ export const recoverPassword = (details) => apiRequest('/api/auth/recover', {
     auth: false,
     body: details,
 });
+
+export const getCurrentSession = () => apiRequest('/api/auth/session');

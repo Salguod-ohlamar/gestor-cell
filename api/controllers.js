@@ -108,6 +108,10 @@ export const authController = {
         log: 'Login error:',
         fallback: 'Erro no servidor durante o login.',
     }),
+    session: controller(req => ({ user: req.user }), {
+        log: 'Session validation error:',
+        fallback: 'Erro no servidor ao validar a sessão.',
+    }),
     recover: controller(req => authService.recover(req.body), {
         log: 'Password recovery error:',
         fallback: 'Erro no servidor durante a recuperação de senha.',

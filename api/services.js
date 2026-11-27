@@ -235,15 +235,20 @@ export const usersService = {
         return { message: `Senha de ${target.name} resetada com sucesso.`, newPassword };
     },
     async list(requestingUser) {
-        if (requestingUser.role !== USER_ROLES.ROOT && requestingUser.role !== USER_ROLES.ADMIN) return [];
+        if (requestingUser.permissions?.manageUsers !== true) {
+            throw new AppError(403, 'Acesso negado. Permissão para gerenciar usuários insuficiente.');
+        }
         return usersRepository.list(requestingUser);
     },
     async update(id, input, requestingUser) {
+        if (requestingUser.permissions?.manageUsers !== true) {
+            throw new AppError(403, 'Acesso negado. Permissão para gerenciar usuários insuficiente.');
+        }
         const target = await usersRepository.findById(id);
         if (!target) throw new AppError(404, 'Usuário não encontrado.');
         if (target.role === USER_ROLES.ROOT) throw new AppError(403, 'O usuário root não pode ser editado.');
-        if (requestingUser.role === USER_ROLES.USER && target.role === USER_ROLES.USER && requestingUser.id !== target.id) {
-            throw new AppError(403, 'Você não tem permissão para editar outros usuários.');
+        if (target.role === USER_ROLES.ADMIN && requestingUser.role !== USER_ROLES.ROOT) {
+            throw new AppError(403, 'Apenas o usuário root pode editar um administrador.');
         }
         if (input.email && await usersRepository.findEmailExceptId(input.email.toLowerCase(), id)) {
             throw new AppError(409, 'Este email já está em uso por outro usuário.');
@@ -271,6 +276,9 @@ export const usersService = {
         return usersRepository.update(id, { assignments, values });
     },
     async delete(id, requestingUser) {
+        if (requestingUser.permissions?.manageUsers !== true) {
+            throw new AppError(403, 'Acesso negado. Permissão para gerenciar usuários insuficiente.');
+        }
         const target = await usersRepository.findById(id);
         if (!target) throw new AppError(404, 'Usuário não encontrado.');
         if (target.role === USER_ROLES.ROOT) throw new AppError(403, 'O usuário root não pode ser excluído.');

@@ -10,7 +10,7 @@ const emptyProduct = () => ({
     destaque: true, tempoDeGarantia: '',
 });
 
-export const useProducts = (logAdminActivity) => {
+export const useProducts = (logAdminActivity, currentUser) => {
     const [estoque, setEstoque] = useState([]);
     const [loadingEstoque, setLoadingEstoque] = useState(true);
     const productList = useProductList(estoque);
@@ -40,8 +40,14 @@ export const useProducts = (logAdminActivity) => {
             }
         };
 
+        if (currentUser?.role !== 'root' && currentUser?.permissions?.viewProducts !== true) {
+            setEstoque([]);
+            setLoadingEstoque(false);
+            return;
+        }
+
         fetchProducts();
-    }, []);
+    }, [currentUser?.permissions?.viewProducts, currentUser?.role]);
 
     const handleOpenAddModal = () => setIsAddModalOpen(true);
     const handleCloseAddModal = () => {

@@ -9,7 +9,7 @@ const emptyService = () => ({
     tempoDeGarantia: '',
 });
 
-export const useServices = (logAdminActivity) => {
+export const useServices = (logAdminActivity, currentUser) => {
     const [servicos, setServicos] = useState([]);
     const [loadingServicos, setLoadingServicos] = useState(true);
     const serviceList = useServiceList(servicos);
@@ -35,8 +35,14 @@ export const useServices = (logAdminActivity) => {
                 setLoadingServicos(false);
             }
         };
+        if (currentUser?.role !== 'root' && currentUser?.permissions?.viewServices !== true) {
+            setServicos([]);
+            setLoadingServicos(false);
+            return;
+        }
+
         fetchServices();
-    }, []);
+    }, [currentUser?.permissions?.viewServices, currentUser?.role]);
 
     const handleOpenAddServicoModal = () => setIsAddServicoModalOpen(true);
     const handleCloseAddServicoModal = () => {

@@ -7,7 +7,11 @@ export const useClients = ({ currentUser, setSalesHistory, logAdminActivity }) =
     useEffect(() => {
         const fetchClients = async () => {
             try {
-                if (!localStorage.getItem('boycell-token')) {
+                if (
+                    !localStorage.getItem('boycell-token')
+                    || (currentUser?.permissions?.viewClients !== true
+                        && currentUser?.permissions?.manageClients !== true)
+                ) {
                     setClientes([]);
                     return;
                 }

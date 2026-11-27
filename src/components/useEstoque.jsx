@@ -8,8 +8,8 @@ import { useServices } from '../hooks/useServices.js';
 
 export const useEstoque = (currentUser) => {
     const { activityLog, logAdminActivity } = useActivityLog();
-    const products = useProducts(logAdminActivity);
-    const services = useServices(logAdminActivity);
+    const products = useProducts(logAdminActivity, currentUser);
+    const services = useServices(logAdminActivity, currentUser);
     const [salesHistory, setSalesHistory] = useState([]);
     const clients = useClients({ currentUser, setSalesHistory, logAdminActivity });
     const sales = useSales({

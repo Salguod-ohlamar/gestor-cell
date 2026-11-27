@@ -11,7 +11,7 @@ export const useSales = ({
     useEffect(() => {
         const fetchSalesHistory = async () => {
             try {
-                if (!localStorage.getItem('boycell-token')) {
+                if (!localStorage.getItem('boycell-token') || currentUser?.permissions?.viewSalesHistory !== true) {
                     setSalesHistory([]);
                     return;
                 }

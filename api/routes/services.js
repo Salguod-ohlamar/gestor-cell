@@ -9,7 +9,6 @@ router.get('/internal', protect, hasPermission('viewServices'), servicesControll
 router.post(
     '/',
     protect,
-    hasPermission('viewServices'),
     hasPermission('addService'),
     validateBodyFields(
         ['servico', 'fornecedor', 'marca', 'tipoReparo', 'tecnico', 'preco', 'precoFinal'],

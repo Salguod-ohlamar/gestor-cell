@@ -70,6 +70,36 @@ export const PERMISSION_GROUPS = {
     },
 };
 
+export const STOCK_ACCESS_PERMISSION_KEYS = Object.freeze([
+    'viewProducts',
+    'addProduct',
+    'viewServices',
+    'addService',
+]);
+
+export const CLIENT_ACCESS_PERMISSION_KEYS = Object.freeze([
+    'viewClients',
+    'manageClients',
+]);
+
+export const ADMINISTRATION_ACCESS_PERMISSION_KEYS = Object.freeze([
+    'viewDashboardCharts',
+    'viewSalesHistory',
+    'viewUserSalesReport',
+    'viewDreReport',
+    'viewActivityLog',
+    'manageClients',
+    'manageUsers',
+    'manageBanners',
+    'manageTheme',
+    'manageBackup',
+]);
+
+export const hasAnyPermission = (user, permissionKeys) => (
+    user?.role === USER_ROLES.ROOT
+    || permissionKeys.some(permission => user?.permissions?.[permission] === true)
+);
+
 export const API_PERMISSION_KEYS = new Set([
     'addProduct',
     'editProduct',

@@ -12,7 +12,15 @@ import { useTheme } from './components/ThemeContext.jsx';
 import RelatorioVendasMensal from './components/RelatorioVendasMensal.jsx';
 import RelatorioVendasUsuario from './components/RelatorioVendasUsuario.jsx';
 import DreReport from './components/DreReport.jsx';
-import { LOCAL_PERMISSION_KEYS, PERMISSION_GROUPS, ROLE_LABELS, USER_ROLES, getDefaultPermissions } from './constants/permissions.js';
+import {
+    LOCAL_PERMISSION_KEYS,
+    PERMISSION_GROUPS,
+    ROLE_LABELS,
+    STOCK_ACCESS_PERMISSION_KEYS,
+    USER_ROLES,
+    getDefaultPermissions,
+    hasAnyPermission,
+} from './constants/permissions.js';
 import { getSalesByUserReport, getDreReport } from './api/reports.js';
 
 // Dashboard components can be moved to their own file later
@@ -81,7 +89,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
         handleDeleteBanner,
     } = useAdminContext();
     const { salesHistory } = useSalesContext();
-    const hasStockPermission = useMemo(() => currentUser?.permissions?.editProduct || currentUser?.permissions?.addProduct || currentUser?.permissions?.deleteProduct || [USER_ROLES.ADMIN, USER_ROLES.ROOT, USER_ROLES.USER].includes(currentUser.role), [currentUser]);
+    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
 
     // State and handlers that were in StockControl.jsx
     const [isUserManagementModalOpen, setIsUserManagementModalOpen] = useState(false);
@@ -178,6 +186,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
         if (!currentUser || !targetUser || !currentUser.permissions?.manageUsers) return false;
         // Ninguém pode gerenciar o usuário root.
         if (targetUser.role === 'root') return false;
+        if (targetUser.role === USER_ROLES.ADMIN && currentUser.role !== USER_ROLES.ROOT) return false;
         // O root pode gerenciar qualquer um (exceto ele mesmo).
         if (currentUser.role === 'root') return true;
         // Outros usuários com a permissão só não podem gerenciar o root.

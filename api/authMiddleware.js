@@ -62,13 +62,14 @@ const adminOnly = (roles) => (req, res, next) => {
     next();
 };
 
-const hasPermission = (permission) => (req, res, next) => {
+const hasAnyPermission = (...permissions) => (req, res, next) => {
     if (!req.user) {
         return res.status(401).json({ message: 'Não autorizado.' });
     }
 
-    if (!API_PERMISSION_KEYS.has(permission)) {
-        console.error(`Permissão não classificada como permissão de API: ${permission}`);
+    const invalidPermissions = permissions.filter(permission => !API_PERMISSION_KEYS.has(permission));
+    if (invalidPermissions.length > 0) {
+        console.error(`Permissões não classificadas como permissões de API: ${invalidPermissions.join(', ')}`);
         return res.status(500).json({ message: 'Erro na configuração de autorização da API.' });
     }
 
@@ -76,11 +77,13 @@ const hasPermission = (permission) => (req, res, next) => {
         return next();
     }
 
-    if (req.user.permissions?.[permission] === true) {
+    if (permissions.some(permission => req.user.permissions?.[permission] === true)) {
         return next();
     }
 
     return res.status(403).json({ message: 'Acesso negado. Permissão específica insuficiente.' });
 };
 
-export { protect, adminOnly, hasPermission };
+const hasPermission = permission => hasAnyPermission(permission);
+
+export { protect, adminOnly, hasAnyPermission, hasPermission };

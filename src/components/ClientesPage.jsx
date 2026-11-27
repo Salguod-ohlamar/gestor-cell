@@ -5,12 +5,19 @@ import Modal from './Modal.jsx';
 import { useClientsContext, useSalesContext } from './EstoqueContext.jsx';
 import ReciboVenda from './ReciboVenda.jsx';
 import { useTheme } from './ThemeContext.jsx';
+import {
+    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
+    hasAnyPermission,
+    STOCK_ACCESS_PERMISSION_KEYS,
+} from '../constants/permissions.js';
 
 const ClientesPage = ({ onLogout, currentUser }) => {
     const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
     const { clientes, handleUpdateCliente, handleDeleteCliente } = useClientsContext();
     const { salesHistory } = useSalesContext();
+    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
+    const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -144,10 +151,18 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                 <nav className="container mx-auto flex items-center justify-between p-4">
                     <h1 className="text-2xl font-bold text-white">Gerenciar Clientes</h1>
                     <div className="flex items-center gap-4">
-                        <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors" title="Voltar ao Estoque">
-                            <ArrowLeft size={20} />
-                            <span className="hidden sm:inline">Voltar ao Estoque</span>
-                        </button>
+                        {hasStockPermission && (
+                            <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors" title="Voltar ao Estoque">
+                                <ArrowLeft size={20} />
+                                <span className="hidden sm:inline">Voltar ao Estoque</span>
+                            </button>
+                        )}
+                        {hasAdminPermission && (
+                            <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors" title="Administração">
+                                <Settings size={20} />
+                                <span className="hidden sm:inline">Administração</span>
+                            </button>
+                        )}
             <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-400 hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
                 {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
             </button>
@@ -198,15 +213,21 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                         <td className="p-4">{new Date(cliente.lastPurchase).toLocaleDateString('pt-BR')}</td>
                                         <td className="p-4 text-right">
                                             <div className="flex items-center justify-end gap-4">
-                                                <button onClick={() => handleOpenHistoryModal(cliente)} className="text-purple-400 hover:text-purple-300" title="Histórico de Compras">
-                                                    <History size={18} />
-                                                </button>
-                                                <button onClick={() => handleOpenEditModal(cliente)} className="text-blue-400 hover:text-blue-300" title="Editar Cliente">
-                                                    <Edit size={18} />
-                                                </button>
-                                                <button onClick={async () => await handleDeleteCliente(cliente.id, currentUser.name)} className="text-red-400 hover:text-red-300" title="Excluir Cliente">
-                                                    <Trash2 size={18} />
-                                                </button>
+                                                {currentUser.permissions?.viewSalesHistory && (
+                                                    <button onClick={() => handleOpenHistoryModal(cliente)} className="text-purple-400 hover:text-purple-300" title="Histórico de Compras">
+                                                        <History size={18} />
+                                                    </button>
+                                                )}
+                                                {currentUser.permissions?.manageClients && (
+                                                    <>
+                                                        <button onClick={() => handleOpenEditModal(cliente)} className="text-blue-400 hover:text-blue-300" title="Editar Cliente">
+                                                            <Edit size={18} />
+                                                        </button>
+                                                        <button onClick={async () => await handleDeleteCliente(cliente.id, currentUser.name)} className="text-red-400 hover:text-red-300" title="Excluir Cliente">
+                                                            <Trash2 size={18} />
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

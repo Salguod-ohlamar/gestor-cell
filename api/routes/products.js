@@ -11,7 +11,6 @@ router.get('/search', protect, hasPermission('viewProducts'), productsController
 router.post(
     '/',
     protect,
-    hasPermission('viewProducts'),
     hasPermission('addProduct'),
     validateBodyFields(['nome', 'categoria', 'emEstoque', 'preco', 'precoFinal'], 'Campos obrigatórios estão faltando.'),
     productsController.create,
