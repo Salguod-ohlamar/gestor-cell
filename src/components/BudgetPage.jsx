@@ -1,10 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-    ArrowLeft,
     Check,
     ChevronLeft,
     ChevronRight,
-    ClipboardList,
     FileText,
     Mail,
     MessageCircle,
@@ -15,15 +13,13 @@ import {
     ShoppingCart,
     Trash2,
 } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 import { useDebounce } from '../../useDebounce.js';
 import { convertQuoteToSale, createQuote, deleteQuote, listQuotes, searchQuoteCatalog } from '../api/quotes.js';
 import {
-    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
     hasAnyPermission,
-    STOCK_ACCESS_PERMISSION_KEYS,
 } from '../constants/permissions.js';
 import ReciboOrcamento from './ReciboOrcamento.jsx';
+import ManagementPageHeader from './ManagementPageHeader.jsx';
 
 const CATALOG_PAGE_SIZE = 20;
 const QUOTE_PAGE_SIZE = 10;
@@ -69,13 +65,10 @@ const getWhatsAppNumber = phone => {
 };
 
 const BudgetPage = ({ onLogout, currentUser }) => {
-    const navigate = useNavigate();
     const canCreateQuote = hasAnyPermission(currentUser, ['createQuote']);
     const canViewAllQuotes = hasAnyPermission(currentUser, ['viewAllQuotes', 'manageQuotes']);
     const canManageQuotes = hasAnyPermission(currentUser, ['manageQuotes']);
     const canCreateSale = currentUser?.role === 'root' || currentUser?.permissions?.createSale === true;
-    const canViewAdministration = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
-    const canViewStock = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
 
     const [customer, setCustomer] = useState({
         name: '',
@@ -324,37 +317,14 @@ const BudgetPage = ({ onLogout, currentUser }) => {
             <div id="recibo-printable-area" className="hidden">
                 <ReciboOrcamento quote={quoteToPrint} />
             </div>
-            <header className="sticky top-0 z-20 bg-gray-900 shadow-lg">
-                <nav className="container mx-auto flex flex-wrap items-center justify-between gap-3 p-4">
-                    <h1 className="flex items-center gap-2 text-xl font-bold text-white md:text-2xl">
-                        <ClipboardList size={22} />
-                        Orçamentos
-                    </h1>
-                    <div className="flex flex-wrap items-center gap-3">
-                        {canCreateSale && (
-                            <button onClick={() => navigate('/vendas')} className="inline-flex items-center gap-2 text-blue-300 hover:text-blue-200">
-                                <ArrowLeft size={18} />
-                                <span>Vendas</span>
-                            </button>
-                        )}
-                        {canViewStock && (
-                            <button onClick={() => navigate('/estoque')} className="text-green-300 hover:text-green-200">
-                                Estoque
-                            </button>
-                        )}
-                        {canViewAdministration && (
-                            <button onClick={() => navigate('/admin')} className="text-purple-300 hover:text-purple-200">
-                                Administração
-                            </button>
-                        )}
-                        <button onClick={onLogout} className="text-red-300 hover:text-red-200">
-                            Sair
-                        </button>
-                    </div>
-                </nav>
-            </header>
+            <ManagementPageHeader
+                title="Orçamentos"
+                description="Monte propostas, compartilhe com clientes e acompanhe o histórico."
+                currentUser={currentUser}
+                onLogout={onLogout}
+            />
 
-            <main className="container mx-auto space-y-8 px-4 py-8">
+            <main className="container mx-auto max-w-7xl space-y-8 px-4 py-6 md:py-8">
                 {successMessage && (
                     <div role="status" className="flex items-center gap-2 rounded-lg border border-green-500/40 bg-green-500/10 p-3 text-green-700 dark:text-green-300">
                         <Check size={18} />

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ArrowLeft, LogOut, PlusCircle, Search, Edit, DollarSign, Package, FileDown, ChevronLeft, ChevronRight, GripVertical, Printer, Eye, EyeOff, ChevronUpSquare, ChevronDownSquare, History, Trash2, Layers, ShoppingCart, TrendingUp, ShoppingBag, Banknote, LayoutDashboard, Users, KeyRound, ListChecks, Mail, Send, RefreshCw, Upload, Download, UserCog, Settings, Image as ImageIcon, TrendingUp as TrendingUpIcon, Sun, Moon, HelpCircle } from 'lucide-react';
+import { PlusCircle, Search, Edit, DollarSign, Package, FileDown, ChevronLeft, ChevronRight, GripVertical, Printer, Eye, EyeOff, ChevronUpSquare, ChevronDownSquare, History, Trash2, Layers, ShoppingCart, TrendingUp, ShoppingBag, Banknote, LayoutDashboard, Users, KeyRound, ListChecks, Mail, Send, RefreshCw, Upload, Download, UserCog, Settings, Image as ImageIcon, TrendingUp as TrendingUpIcon, Sun, Moon, HelpCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell, Label, AreaChart, Area } from 'recharts';
 import { Toaster, toast } from 'react-hot-toast';
@@ -13,15 +13,13 @@ import { useTheme } from './components/ThemeContext.jsx';
 import RelatorioVendasMensal from './components/RelatorioVendasMensal.jsx';
 import RelatorioVendasUsuario from './components/RelatorioVendasUsuario.jsx';
 import DreReport from './components/DreReport.jsx';
+import ManagementPageHeader from './components/ManagementPageHeader.jsx';
 import {
     LOCAL_PERMISSION_KEYS,
     PERMISSION_GROUPS,
     ROLE_LABELS,
-    QUOTE_ACCESS_PERMISSION_KEYS,
-    STOCK_ACCESS_PERMISSION_KEYS,
     USER_ROLES,
     getDefaultPermissions,
-    hasAnyPermission,
 } from './constants/permissions.js';
 import { getSalesByUserReport, getDreReport } from './api/reports.js';
 
@@ -29,14 +27,14 @@ import { getSalesByUserReport, getDreReport } from './api/reports.js';
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
   const Icon = icon;
   return (
-    <div className={`bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-xl flex items-center gap-6 border-l-4 ${colorClass}`}>
-      <Icon size={32} className="text-gray-500 dark:text-gray-400 flex-shrink-0" />
+    <div className={`bg-card text-card-foreground border border-border p-5 rounded-2xl shadow-sm flex items-center gap-4 border-l-4 ${colorClass}`}>
+      <Icon size={28} className="text-muted-foreground flex-shrink-0" />
       <div>
-        <p className="text-sm text-gray-600 dark:text-gray-400">{title}</p>
+        <p className="text-sm text-muted-foreground">{title}</p>
         <div className="flex items-center gap-2">
-          <p className="text-2xl font-bold text-gray-900 dark:text-white">{value}</p>
+          <p className="text-2xl font-bold text-foreground">{value}</p>
           {isToggleable && (
-            <button onClick={onToggle} className="text-gray-500 hover:text-gray-900 dark:hover:text-white" title={showValue ? "Ocultar Valor" : "Mostrar Valor"}>
+            <button onClick={onToggle} className="text-muted-foreground transition-colors hover:text-foreground" title={showValue ? "Ocultar Valor" : "Mostrar Valor"}>
               {showValue ? <Eye size={20} /> : <EyeOff size={20} />}
             </button>
           )}
@@ -48,7 +46,7 @@ const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue
 
 const ChartContainer = ({ title, show, onToggle, children, onDragStart, onDragEnter, onDragEnd }) => (
   <div 
-    className="bg-gray-100 dark:bg-gray-800/50 p-6 rounded-xl flex flex-col transition-shadow duration-300 shadow-lg hover:shadow-cyan-500/20"
+    className="bg-card/70 border border-border p-6 rounded-2xl flex flex-col transition-shadow duration-200 shadow-sm hover:shadow-md"
     draggable={true}
     onDragStart={onDragStart}
     onDragEnter={onDragEnter}
@@ -57,10 +55,10 @@ const ChartContainer = ({ title, show, onToggle, children, onDragStart, onDragEn
   >
     <div className="flex justify-between items-center mb-4 cursor-move group">
       <div className="flex items-center gap-2">
-        <GripVertical size={20} className="text-gray-500 group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors" />
-        <h3 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h3>
+        <GripVertical size={20} className="text-muted-foreground group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors" />
+        <h3 className="text-xl font-semibold text-foreground">{title}</h3>
       </div>
-      <button onClick={onToggle} className="text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
+      <button onClick={onToggle} className="text-muted-foreground hover:text-foreground">
         {show ? <ChevronUpSquare size={20} /> : <ChevronDownSquare size={20} />}
       </button>
     </div>
@@ -91,8 +89,6 @@ const AdminPage = ({ onLogout, currentUser }) => {
         handleDeleteBanner,
     } = useAdminContext();
     const { salesHistory } = useSalesContext();
-    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
-    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
 
     // State and handlers that were in StockControl.jsx
     const [isUserManagementModalOpen, setIsUserManagementModalOpen] = useState(false);
@@ -571,10 +567,10 @@ const AdminPage = ({ onLogout, currentUser }) => {
         return Object.values(groupedData).sort((a, b) => new Date(a.period) - new Date(b.period));
     }, [salesHistory, salesChartPeriod]);
 
-    const actionButtonClasses = "w-full inline-flex items-center justify-start gap-3 px-4 py-3 bg-gray-200 dark:bg-gray-800 hover:bg-gray-300 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-medium rounded-lg transition-colors duration-300 text-sm";
+    const actionButtonClasses = "w-full inline-flex items-center justify-start gap-3 px-4 py-3 bg-muted hover:bg-accent text-accent-foreground font-medium rounded-lg transition-colors duration-200 text-sm";
 
     return (
-        <div className="bg-gray-100 dark:bg-gray-950 text-gray-900 dark:text-gray-100 min-h-screen font-sans leading-relaxed">
+        <div className="min-h-screen bg-background font-sans leading-relaxed text-foreground">
             <Toaster position="top-right" toastOptions={{ className: 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white', style: { background: 'transparent', boxShadow: 'none' } }} />
             <input type="file" ref={restoreInputRef} onChange={handleFileRestore} accept=".json" className="hidden" />
             <div id="recibo-printable-area" className="hidden">
@@ -590,31 +586,19 @@ const AdminPage = ({ onLogout, currentUser }) => {
                 <DreReport reportData={dreData} />
             </div>
 
-            <main id="admin-non-printable-area" className="container mx-auto px-4 py-8 md:py-16">
-                <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-                    <h1 className="text-4xl font-bold text-gray-900 dark:text-white">Painel de Administração</h1>
-                    <div>
-                        {hasQuotePermission && (
-                            <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors mr-4" title="Orçamentos">
-                                <span>Orçamentos</span>
-                            </button>
-                        )}
-                        {hasStockPermission && (
-                            <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-4" title="Voltar ao Estoque">
-                                <ArrowLeft size={20} />
-                                <span className="hidden sm:inline">Voltar ao Estoque</span>
-                            </button>
-                        )}
-                        <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors ml-2" title="Sair">
-                            <LogOut size={20} />
-                            <span className="hidden sm:inline">Sair</span>
-                        </button>
-                    </div>
-                </div>
+            <div id="admin-non-printable-area">
+                <ManagementPageHeader
+                    title="Administração"
+                    description="Acompanhe indicadores e gerencie usuários, relatórios e configurações."
+                    currentUser={currentUser}
+                    onLogout={onLogout}
+                    showThemeToggle={false}
+                />
+            <main className="container mx-auto max-w-7xl px-4 py-6 md:py-8">
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
                     {/* Painel de Administração */}
-                    <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-lg border-t-4 border-purple-500 md:col-span-1 lg:col-span-1">
+                    <div className="bg-card text-card-foreground border border-border p-5 rounded-2xl shadow-sm border-t-4 border-purple-500 md:col-span-1 lg:col-span-1">
                         <h3 className="text-xl font-semibold text-purple-600 dark:text-purple-400 mb-4">Gerenciamento</h3>
                         <div className="flex flex-col gap-3">
                             {currentUser?.permissions?.manageUsers && (
@@ -636,7 +620,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
                     </div>
 
                     {currentUser?.permissions?.manageBanners && (
-                        <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-lg border-t-4 border-green-500 md:col-span-1 lg:col-span-1">
+                        <div className="bg-card text-card-foreground border border-border p-5 rounded-2xl shadow-sm border-t-4 border-green-500 md:col-span-1 lg:col-span-1">
                             <h3 className="text-xl font-semibold text-green-600 dark:text-green-400 mb-4">Conteúdo do Site</h3>
                             <div className="flex flex-col gap-3">
                                 <button onClick={() => setIsBannerModalOpen(true)} className={actionButtonClasses}>
@@ -649,7 +633,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
                         </div>
                     )}
 
-                    <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-lg border-t-4 border-cyan-500 md:col-span-1 lg:col-span-1">
+                    <div className="bg-card text-card-foreground border border-border p-5 rounded-2xl shadow-sm border-t-4 border-cyan-500 md:col-span-1 lg:col-span-1">
                         <h3 className="text-xl font-semibold text-cyan-600 dark:text-cyan-400 mb-4">Relatórios e Dados</h3>
                         <div className="flex flex-col gap-3">
                             {currentUser?.permissions?.viewDashboardCharts && (
@@ -680,7 +664,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
                         </div>
                     </div>
 
-                    <div className="bg-white dark:bg-gray-900 p-6 rounded-2xl shadow-lg border-t-4 border-yellow-500 md:col-span-2 lg:col-span-1">
+                    <div className="bg-card text-card-foreground border border-border p-5 rounded-2xl shadow-sm border-t-4 border-yellow-500 md:col-span-2 lg:col-span-1">
                         <h3 className="text-xl font-semibold text-yellow-600 dark:text-yellow-400 mb-4">Sistema</h3>
                         <div className="flex flex-col gap-3">
                             {currentUser?.permissions?.manageTheme && (
@@ -706,6 +690,7 @@ const AdminPage = ({ onLogout, currentUser }) => {
                     </div>
                 </div>
             </main>
+            </div>
 
             {/* MODALS */}
             <Modal isOpen={isBannerModalOpen} onClose={() => setIsBannerModalOpen(false)} size="2xl">

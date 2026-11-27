@@ -1,28 +1,21 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff, Sun, Moon, Settings, ClipboardList } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, X, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff } from 'lucide-react';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal';
 import { useProductsContext, useSalesContext, useServicesContext } from './EstoqueContext.jsx';
-import { useTheme } from './ThemeContext.jsx';
+import ManagementPageHeader from './ManagementPageHeader.jsx';
 import { validateCPF, validatePhone } from './formatters.js';
 import { searchClientByCpf } from '../api/clients.js';
-import {
-    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
-    hasAnyPermission,
-    QUOTE_ACCESS_PERMISSION_KEYS,
-    STOCK_ACCESS_PERMISSION_KEYS,
-} from '../constants/permissions.js';
 
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
     const Icon = icon;
     return (
-      <div className={`bg-card text-card-foreground p-6 rounded-2xl shadow-xl flex items-center gap-6 border-l-4 ${colorClass}`}>
-        <Icon size={32} className="text-gray-400 flex-shrink-0" />
+      <div className={`bg-card text-card-foreground p-5 rounded-2xl border border-border shadow-sm flex items-center gap-4 border-l-4 ${colorClass}`}>
+        <Icon size={28} className="text-muted-foreground flex-shrink-0" />
         <div>
-          <p className="text-sm text-gray-400">{title}</p>
+          <p className="text-sm text-muted-foreground">{title}</p>
           <div className="flex items-center gap-2">
-            <p className="text-2xl font-bold text-white">{value}</p>
+            <p className="text-2xl font-bold text-foreground">{value}</p>
             {isToggleable && (
               <button onClick={onToggle} className="text-gray-500 hover:text-white" title={showValue ? "Ocultar Valor" : "Mostrar Valor"}>
                 {showValue ? <Eye size={20} /> : <EyeOff size={20} />}
@@ -35,8 +28,6 @@ const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue
   };
 
 const VendasPage = ({ onLogout, currentUser }) => {
-    const navigate = useNavigate();
-    const { theme, toggleTheme } = useTheme();
     const { handleSale, salesHistory } = useSalesContext();
     const { estoque } = useProductsContext();
     const { servicos } = useServicesContext();
@@ -376,50 +367,20 @@ const VendasPage = ({ onLogout, currentUser }) => {
         );
     }, [servicos, servicoSearchTerm]);
 
-    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
-    const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
-    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
-
     return (
         <div className="min-h-screen font-sans bg-background text-foreground">
             <div id="recibo-printable-area" className="hidden">
                 <ReciboVenda sale={lastSaleDetails} />
             </div>
             <div id="vendas-non-printable-area">
-                <header className="bg-card shadow-lg sticky top-0 z-20">
-                    <nav className="container mx-auto flex items-center justify-between p-4">
-                        <h1 className="text-2xl font-bold text-foreground">Olá, {currentUser?.name?.split(' ')[0] || 'Vendedor'}!</h1>
-                        <div className="flex items-center gap-4">
-                            {hasQuotePermission && (
-                                <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors" title="Orçamentos">
-                                    <ClipboardList size={20} />
-                                    <span className="hidden sm:inline">Orçamentos</span>
-                                </button>
-                            )}
-                            {hasStockPermission && (
-                                <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors mr-6" title="Gerenciar Estoque">
-                                    <Edit size={20} />
-                                    <span className="hidden sm:inline">Gerenciar Estoque</span>
-                                </button>
-                            )}
-                            {hasAdminPermission && (
-                                <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors mr-6" title="Painel de Administração">
-                                    <Settings size={20} />
-                                    <span className="hidden sm:inline">Administração</span>
-                                </button>
-                            )}
-                            <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-400 hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
-                                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-                            </button>
-                            <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors" title="Sair">
-                                <LogOut size={20} />
-                                <span className="hidden sm:inline">Sair</span>
-                            </button>
-                        </div>
-                    </nav>
-                </header>
+                <ManagementPageHeader
+                    title="Vendas"
+                    description={`Olá, ${currentUser?.name?.split(' ')[0] || 'Vendedor'}. Registre pedidos e acompanhe seus resultados.`}
+                    currentUser={currentUser}
+                    onLogout={onLogout}
+                />
 
-                <div className="container mx-auto p-4 mt-4 space-y-8">
+                <div className="container mx-auto max-w-7xl px-4 py-6 space-y-8">
                     {/* Dashboard do Vendedor */}
                     <div id="dashboard-vendedor">
                         <h2 className="text-2xl font-bold text-foreground mb-4">Seu Desempenho</h2>

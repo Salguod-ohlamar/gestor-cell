@@ -1,25 +1,13 @@
 import React, { useState, useMemo } from 'react';
-import { ArrowLeft, LogOut, Search, Edit, Trash2, ChevronLeft, ChevronRight, History, RefreshCw, Mail, Send, Printer, Settings, Package, Sun, Moon } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Search, Edit, Trash2, ChevronLeft, ChevronRight, History, RefreshCw, Mail, Send, Printer } from 'lucide-react';
 import Modal from './Modal.jsx';
 import { useClientsContext, useSalesContext } from './EstoqueContext.jsx';
 import ReciboVenda from './ReciboVenda.jsx';
-import { useTheme } from './ThemeContext.jsx';
-import {
-    ADMINISTRATION_ACCESS_PERMISSION_KEYS,
-    hasAnyPermission,
-    QUOTE_ACCESS_PERMISSION_KEYS,
-    STOCK_ACCESS_PERMISSION_KEYS,
-} from '../constants/permissions.js';
+import ManagementPageHeader from './ManagementPageHeader.jsx';
 
 const ClientesPage = ({ onLogout, currentUser }) => {
-    const { theme, toggleTheme } = useTheme();
-    const navigate = useNavigate();
     const { clientes, handleUpdateCliente, handleDeleteCliente } = useClientsContext();
     const { salesHistory } = useSalesContext();
-    const hasStockPermission = hasAnyPermission(currentUser, STOCK_ACCESS_PERMISSION_KEYS);
-    const hasAdminPermission = hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS);
-    const hasQuotePermission = hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS);
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -149,50 +137,29 @@ const ClientesPage = ({ onLogout, currentUser }) => {
             <div id="recibo-printable-area" className="hidden">
                 <ReciboVenda saleDetails={reprintingSale} />
             </div>
-            <header className="bg-gray-900 shadow-lg sticky top-0 z-20">
-                <nav className="container mx-auto flex items-center justify-between p-4">
-                    <h1 className="text-2xl font-bold text-white">Gerenciar Clientes</h1>
-                    <div className="flex items-center gap-4">
-                        {hasQuotePermission && (
-                            <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-400 hover:text-orange-300 transition-colors" title="Orçamentos">
-                                <Package size={18} />
-                                <span className="hidden sm:inline">Orçamentos</span>
-                            </button>
-                        )}
-                        {hasStockPermission && (
-                            <button onClick={() => navigate('/estoque')} className="inline-flex items-center gap-2 text-green-400 hover:text-green-300 transition-colors" title="Voltar ao Estoque">
-                                <ArrowLeft size={20} />
-                                <span className="hidden sm:inline">Voltar ao Estoque</span>
-                            </button>
-                        )}
-                        {hasAdminPermission && (
-                            <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-400 hover:text-purple-300 transition-colors" title="Administração">
-                                <Settings size={20} />
-                                <span className="hidden sm:inline">Administração</span>
-                            </button>
-                        )}
-            <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-400 hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
-                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-                        <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-500 hover:text-red-400 transition-colors" title="Sair">
-                            <LogOut size={20} />
-                            <span className="hidden sm:inline">Sair</span>
-                        </button>
-                    </div>
-                </nav>
-            </header>
+            <ManagementPageHeader
+                title="Clientes"
+                description="Consulte cadastros, compras e informações de relacionamento."
+                currentUser={currentUser}
+                onLogout={onLogout}
+            />
 
-            <main className="container mx-auto p-4 mt-8 space-y-8">
-                <div className="bg-gray-900 p-8 rounded-2xl shadow-xl">
-                    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                        <div className="relative">
+            <main className="container mx-auto max-w-7xl px-4 py-6">
+                <div className="rounded-2xl border border-border bg-card p-5 text-card-foreground shadow-sm md:p-6">
+                    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <h2 className="text-xl font-semibold">Clientes cadastrados</h2>
+                            <p className="mt-1 text-sm text-muted-foreground">{filteredClientes.length} {filteredClientes.length === 1 ? 'cliente encontrado' : 'clientes encontrados'}</p>
+                        </div>
+                        <div className="relative w-full sm:max-w-sm">
                             <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                                <Search size={20} className="text-gray-500" />
+                                <Search size={20} className="text-muted-foreground" />
                             </span>
                             <input
                                 type="text"
                                 placeholder="Buscar cliente..."
-                                className="w-full p-3 pl-10 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500"
+                                aria-label="Buscar cliente"
+                                className="w-full rounded-lg border border-border bg-background p-3 pl-10 focus:outline-none focus:ring-2 focus:ring-ring"
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -201,7 +168,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
 
                     <div className="overflow-x-auto">
                         <table className="w-full text-left">
-                            <thead className="border-b border-gray-700">
+                            <thead className="border-b border-border bg-muted/50">
                                 <tr>
                                     <th className="p-4 font-semibold">Nome</th>
                                     <th className="p-4 font-semibold">CPF/CNPJ</th>
@@ -213,7 +180,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                             </thead>
                             <tbody>
                                 {paginatedClientes.length > 0 ? paginatedClientes.map((cliente) => (
-                                    <tr key={cliente.id} className="border-b border-gray-800 hover:bg-gray-800/50">
+                                    <tr key={cliente.id} className="border-b border-border transition-colors hover:bg-muted/50">
                                         <td className="p-4 font-medium">{cliente.name}</td>
                                         <td className="p-4">{cliente.cpf}</td>
                                         <td className="p-4">{cliente.email || '-'}</td>
@@ -241,7 +208,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                     </tr>
                                 )) : (
                                     <tr>
-                                        <td colSpan="6" className="p-8 text-center text-gray-500">Nenhum cliente encontrado.</td>
+                                        <td colSpan="6" className="p-8 text-center text-muted-foreground">Nenhum cliente encontrado.</td>
                                     </tr>
                                 )}
                             </tbody>
@@ -250,12 +217,12 @@ const ClientesPage = ({ onLogout, currentUser }) => {
 
                     {totalPages > 1 && (
                         <div className="mt-6 flex justify-between items-center">
-                            <span className="text-sm text-gray-400">
+                            <span className="text-sm text-muted-foreground">
                                 Página {currentPage} de {totalPages}
                             </span>
                             <div className="flex items-center gap-2">
-                                <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} className="p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700"><ChevronLeft size={20} /></button>
-                                <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages} className="p-2 rounded-full disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-700"><ChevronRight size={20} /></button>
+                                <button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1} aria-label="Página anterior" className="rounded-full p-2 text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"><ChevronLeft size={20} /></button>
+                                <button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages} aria-label="Próxima página" className="rounded-full p-2 text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"><ChevronRight size={20} /></button>
                             </div>
                         </div>
                     )}
@@ -263,11 +230,11 @@ const ClientesPage = ({ onLogout, currentUser }) => {
             </main>
 
             <Modal isOpen={isEditModalOpen} onClose={handleCloseEditModal}>
-                <h2 className="text-2xl font-bold text-center text-blue-400 mb-6">Editar Cliente</h2>
+                <h2 className="text-2xl font-bold text-center text-blue-700 dark:text-blue-400 mb-6">Editar Cliente</h2>
                 {editingCliente && (
                     <form className="space-y-4" onSubmit={handleUpdateSubmit}>
                         <div>
-                            <label htmlFor="edit-cliente-name" className="block text-sm font-medium text-gray-300">Nome</label>
+                            <label htmlFor="edit-cliente-name" className="block text-sm font-medium text-muted-foreground">Nome</label>
                             <input
                                 id="edit-cliente-name"
                                 name="name"
@@ -275,11 +242,11 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                 value={editingCliente.name}
                                 onChange={handleEditChange}
                                 required
-                                className="mt-1 block w-full p-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="mt-1 block w-full rounded-lg border border-border bg-background p-3 focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                         </div>
                         <div>
-                            <label htmlFor="edit-cliente-cpf" className="block text-sm font-medium text-gray-300">CPF/CNPJ</label>
+                            <label htmlFor="edit-cliente-cpf" className="block text-sm font-medium text-muted-foreground">CPF/CNPJ</label>
                             <input
                                 id="edit-cliente-cpf"
                                 name="cpf"
@@ -287,22 +254,22 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                 value={editingCliente.cpf}
                                 onChange={handleEditChange}
                                 required
-                                className="mt-1 block w-full p-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="mt-1 block w-full rounded-lg border border-border bg-background p-3 focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                         </div>
                         <div>
-                            <label htmlFor="edit-cliente-email" className="block text-sm font-medium text-gray-300">Email</label>
+                            <label htmlFor="edit-cliente-email" className="block text-sm font-medium text-muted-foreground">Email</label>
                             <input
                                 id="edit-cliente-email"
                                 name="email"
                                 type="email"
                                 value={editingCliente.email}
                                 onChange={handleEditChange}
-                                className="mt-1 block w-full p-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="mt-1 block w-full rounded-lg border border-border bg-background p-3 focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                         </div>
                         <div>
-                            <label htmlFor="edit-cliente-phone" className="block text-sm font-medium text-gray-300">Telefone</label>
+                            <label htmlFor="edit-cliente-phone" className="block text-sm font-medium text-muted-foreground">Telefone</label>
                             <input
                                 id="edit-cliente-phone"
                                 name="phone"
@@ -310,7 +277,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                 value={editingCliente.phone}
                                 onChange={handleEditChange}
                                 required
-                                className="mt-1 block w-full p-3 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="mt-1 block w-full rounded-lg border border-border bg-background p-3 focus:outline-none focus:ring-2 focus:ring-ring"
                             />
                         </div>
                         <button type="submit" className="w-full mt-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors">
@@ -323,17 +290,17 @@ const ClientesPage = ({ onLogout, currentUser }) => {
             <Modal isOpen={isHistoryModalOpen} onClose={handleCloseHistoryModal} size="xl">
                 {selectedCliente && (
                     <>
-                        <h2 className="text-2xl font-bold text-center text-purple-400 mb-2">Histórico de Compras</h2>
-                        <p className="text-center text-lg font-semibold text-white mb-6">{selectedCliente.name}</p>
+                        <h2 className="text-2xl font-bold text-center text-purple-700 dark:text-purple-400 mb-2">Histórico de Compras</h2>
+                        <p className="text-center text-lg font-semibold text-foreground mb-6">{selectedCliente.name}</p>
 
                         <div className="relative mb-6">
                             <span className="absolute inset-y-0 left-0 flex items-center pl-3">
-                                <Search size={20} className="text-gray-500" />
+                                <Search size={20} className="text-muted-foreground" />
                             </span>
                             <input
                                 type="text"
                                 placeholder="Buscar por código ou produto..."
-                                className="w-full p-3 pl-10 bg-gray-800 border border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                className="w-full rounded-lg border border-border bg-background p-3 pl-10 focus:outline-none focus:ring-2 focus:ring-ring"
                                 value={historySearchTerm}
                                 onChange={(e) => setHistorySearchTerm(e.target.value)}
                             />
@@ -342,13 +309,13 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                         <div className="max-h-[60vh] overflow-y-auto pr-2 space-y-4">
                             {clienteSalesHistory.length > 0 ? (
                                 clienteSalesHistory.map(sale => (
-                                    <div key={sale.id} className="p-4 bg-gray-800 rounded-lg border-l-4 border-purple-500">
+                                    <div key={sale.id} className="rounded-xl border border-border border-l-4 border-l-purple-500 bg-card p-4">
                                         <div className="flex justify-between items-start mb-3">
                                             <div className="flex-grow">
-                                                <p className="text-sm text-gray-400">{new Date(sale.date).toLocaleString('pt-BR')}</p>
-                                                {sale.receiptCode && <p className="text-xs text-gray-500 font-mono">Cód: {sale.receiptCode}</p>}
-                                                <p className="text-lg font-bold text-purple-300">Total: {sale.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-                                                <p className="text-sm text-gray-300">Pagamento: <span className="font-semibold text-purple-200">{sale.paymentMethod}</span></p>
+                                                <p className="text-sm text-muted-foreground">{new Date(sale.date).toLocaleString('pt-BR')}</p>
+                                                {sale.receiptCode && <p className="font-mono text-xs text-muted-foreground">Cód: {sale.receiptCode}</p>}
+                                                <p className="text-lg font-bold text-purple-700 dark:text-purple-300">Total: {sale.total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                                                <p className="text-sm text-muted-foreground">Pagamento: <span className="font-semibold text-foreground">{sale.paymentMethod}</span></p>
                                             </div>
                                             <div className="flex-shrink-0">
                                                 <button onClick={() => handleOpenReprintModal(sale)} className="inline-flex items-center gap-2 px-3 py-1 bg-gray-600 hover:bg-gray-500 text-white text-xs font-medium rounded-full transition-colors">
@@ -357,15 +324,15 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                                 </button>
                                             </div>
                                         </div>
-                                        <div className="border-t border-gray-700 pt-2">
-                                            <p className="text-sm font-semibold mb-1 text-gray-200">Itens:</p>
-                                            <ul className="list-disc list-inside text-sm text-gray-300 space-y-1">
+                                        <div className="border-t border-border pt-2">
+                                            <p className="mb-1 text-sm font-semibold text-foreground">Itens:</p>
+                                            <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground">
                                                 {sale.items.map(item => (<li key={`${item.type}-${item.id}`}>{item.nome || item.servico} (x{item.quantity})</li>))}
                                             </ul>
                                         </div>
                                     </div>
                                 ))
-                            ) : (<p className="text-center text-gray-500 py-16">Nenhuma compra encontrada para este cliente com os filtros atuais.</p>)}
+                            ) : (<p className="py-16 text-center text-muted-foreground">Nenhuma compra encontrada para este cliente com os filtros atuais.</p>)}
                         </div>
                     </>
                 )}
@@ -374,7 +341,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
             <Modal isOpen={reprintingSale !== null} onClose={handleCloseReprintModal}>
                 {reprintingSale && (
                     <>
-                        <h2 className="text-2xl font-bold text-center text-blue-400 mb-4">Reimpressão de Recibo</h2>
+                        <h2 className="text-2xl font-bold text-center text-blue-700 dark:text-blue-400 mb-4">Reimpressão de Recibo</h2>
                         <div className="bg-white rounded-lg overflow-y-auto max-h-[60vh]">
                             <ReciboVenda saleDetails={reprintingSale} />
                         </div>

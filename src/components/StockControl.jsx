@@ -1,15 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, LogOut, PlusCircle, Search, Edit, FileDown, Printer, History, Trash2, ShoppingCart, Settings, Sun, Moon, ClipboardList, Package, AlertTriangle, Wrench } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { PlusCircle, Search, Edit, FileDown, Printer, History, Trash2, Package, AlertTriangle, Wrench } from 'lucide-react';
 import Modal from './Modal.jsx';
-import { useTheme } from './ThemeContext.jsx';
 import { useProductsContext, useServicesContext } from './EstoqueContext.jsx';
 import DataTable from './DataTable.jsx';
-import {
-  ADMINISTRATION_ACCESS_PERMISSION_KEYS,
-  hasAnyPermission,
-  QUOTE_ACCESS_PERMISSION_KEYS,
-} from '../constants/permissions.js';
+import ManagementPageHeader from './ManagementPageHeader.jsx';
 
 // ===================================================================
 // DEFINIÇÃO DAS COLUNAS DA TABELA
@@ -97,8 +91,6 @@ const StockControl = ({ onLogout, currentUser }) => {
     handleUpdateServico,
   } = serviceData;
 
-  const navigate = useNavigate();
-  const { theme, toggleTheme } = useTheme();
   // ===================================================================
   // STATE & REFS
   // ===================================================================
@@ -286,45 +278,13 @@ const StockControl = ({ onLogout, currentUser }) => {
           </tbody>
         </table>
       </div>
-      <main id="estoque-non-printable-area" className="container mx-auto px-4 py-8 md:py-16">
-        {/* Cabeçalho da página com título e botões de navegação */}
-        <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Gestão</p>
-            <h1 className="mt-1 text-3xl md:text-4xl font-bold text-foreground">Controle de Estoque</h1>
-            <p className="mt-2 text-sm text-muted-foreground">Acompanhe produtos, serviços e níveis de estoque em um só lugar.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            {hasAnyPermission(currentUser, QUOTE_ACCESS_PERMISSION_KEYS) && (
-              <button onClick={() => navigate('/orcamento')} className="inline-flex items-center gap-2 text-orange-500 hover:text-orange-600 dark:text-orange-400 dark:hover:text-orange-300 transition-colors" title="Gerar Orçamento">
-                  <ClipboardList size={20} />
-                  <span className="hidden sm:inline">Orçamento</span>
-              </button>
-            )}
-
-            <button onClick={() => navigate('/vendas')} className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors" title="Página de Vendas">
-              <ShoppingCart size={20} />
-              <span className="hidden sm:inline">Vendas</span>
-            </button>
-            <a href="/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-green-600 hover:text-green-700 dark:text-green-400 dark:hover:text-green-300 transition-colors" title="Ver Site">
-              <ArrowLeft size={20} />
-              <span className="hidden sm:inline">Ver Site</span>
-            </a>
-            {hasAnyPermission(currentUser, ADMINISTRATION_ACCESS_PERMISSION_KEYS) && (
-              <button onClick={() => navigate('/admin')} className="inline-flex items-center gap-2 text-purple-600 hover:text-purple-700 dark:text-purple-400 dark:hover:text-purple-300 transition-colors" title="Painel de Administração">
-                <Settings size={20} />
-                <span className="hidden sm:inline">Administração</span>
-              </button>
-            )}
-            <button onClick={toggleTheme} className="inline-flex items-center gap-2 text-yellow-600 hover:text-yellow-700 dark:text-yellow-400 dark:hover:text-yellow-300 transition-colors" title={`Alterar para Tema ${theme === 'dark' ? 'Claro' : 'Escuro'}`}>
-                {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-            <button onClick={onLogout} className="inline-flex items-center gap-2 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 transition-colors" title="Sair">
-              <LogOut size={20} />
-              <span className="hidden sm:inline">Sair</span>
-            </button>
-          </div>
-        </div>
+      <ManagementPageHeader
+        title="Controle de Estoque"
+        description="Acompanhe produtos, serviços e níveis de estoque em um só lugar."
+        currentUser={currentUser}
+        onLogout={onLogout}
+      />
+      <main id="estoque-non-printable-area" className="container mx-auto max-w-7xl px-4 py-6 md:py-8">
 
         <section aria-label="Resumo do estoque" className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <article className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
