@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
-import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -9,7 +9,7 @@ export default defineConfig({
     alias: {
       // Garante que o alias '@' aponte para a pasta 'src'
       // Esta é a forma recomendada para projetos Vite com ES Modules
-      '@': path.resolve(new URL('.', import.meta.url).pathname, './src'),
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   server: {

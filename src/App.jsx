@@ -3,7 +3,6 @@ import { Routes, Route, useNavigate, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { usePersistedState } from './components/usePersistedState';
 import { ThemeProvider } from './components/ThemeContext.jsx';
-import { EstoqueProvider, useEstoqueContext } from './components/EstoqueContext.jsx';
 import LoginPage from './components/LoginPage.jsx';
 import Modal from './components/Modal.jsx';
 import ProtectedRoute from './ProtectedRoute.jsx';
@@ -14,8 +13,10 @@ const StockControl = lazy(() => import('./components/StockControl.jsx'));
 const VendasPage = lazy(() => import('./components/VendasPage.jsx'));
 const ClientesPage = lazy(() => import('./components/ClientesPage.jsx'));
 const BudgetPage = lazy(() => import('./components/BudgetPage.jsx'));
-import { PERMISSION_GROUPS } from './components/useEstoque.jsx';
 const AdminPage = lazy(() => import('./AdminPage.jsx'));
+const EstoqueProvider = lazy(() => import('./components/EstoqueContext.jsx').then(module => ({
+    default: module.EstoqueProvider,
+})));
 
 const AppContent = () => {
     const [currentUser, setCurrentUser] = usePersistedState('boycell-currentUser', null);
@@ -48,15 +49,13 @@ const AppContent = () => {
 
     return (
         <>
-            <EstoqueProvider currentUser={currentUser}>
-                <Toaster position="top-right" toastOptions={{ className: 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white', style: { background: 'transparent', boxShadow: 'none' } }} />
-                <Suspense fallback={<LoadingFallback />}>
-                    <Routes>
-                        {/* Rota Pública */}
-                        <Route path="/" element={<HomePage onLoginClick={() => setIsLoginModalOpen(true)} />} />
+            <Toaster position="top-right" toastOptions={{ className: 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white', style: { background: 'transparent', boxShadow: 'none' } }} />
+            <Suspense fallback={<LoadingFallback />}>
+                <Routes>
+                    <Route path="/" element={<HomePage onLoginClick={() => setIsLoginModalOpen(true)} />} />
 
-                        {/* Rotas Protegidas */}
-                        <Route element={<ProtectedRoute user={currentUser} redirectPath="/" />}>
+                    <Route element={<ProtectedRoute user={currentUser} redirectPath="/" />}>
+                        <Route element={<EstoqueProvider currentUser={currentUser} />}>
                             {/* Acessível por todos os usuários logados */}
                             <Route path="/vendas" element={
                                 <VendasPage
@@ -78,23 +77,24 @@ const AppContent = () => {
                                 <Route path="/admin" element={<AdminPage onLogout={handleLogout} currentUser={currentUser} />} />
                             </Route>
                         </Route>
+                    </Route>
 
-                        {/* Redirecionamento para rotas não encontradas */}
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </Suspense>
-                <LoginModalWrapper isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} onLogin={handleLogin} />
-            </EstoqueProvider>
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+                <LoginModalWrapper
+                    isOpen={isLoginModalOpen}
+                    onClose={() => setIsLoginModalOpen(false)}
+                    onLogin={handleLogin}
+                />
+            </Suspense>
         </>
     );
 };
 
-// Componente wrapper para o modal de login para poder usar o hook useEstoqueContext
 const LoginModalWrapper = ({ isOpen, onClose, onLogin }) => {
-    const { handlePasswordRecovery } = useEstoqueContext();
     return (
         <Modal isOpen={isOpen} onClose={onClose}>
-            <LoginPage onLogin={onLogin} handlePasswordRecovery={handlePasswordRecovery} />
+            <LoginPage onLogin={onLogin} />
         </Modal>
     );
 }

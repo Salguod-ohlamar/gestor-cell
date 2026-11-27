@@ -7,12 +7,13 @@ import Modal from './components/Modal.jsx';
 import ReciboVenda from './components/ReciboVenda.jsx';
 import BannerManager from './components/BannerManager.jsx';
 import FaqRegras from './components/FaqRegras.jsx';
-import { useEstoqueContext } from './components/EstoqueContext.jsx';
+import { useAdminContext, useSalesContext } from './components/EstoqueContext.jsx';
 import { useTheme } from './components/ThemeContext.jsx';
 import RelatorioVendasMensal from './components/RelatorioVendasMensal.jsx';
 import RelatorioVendasUsuario from './components/RelatorioVendasUsuario.jsx';
 import DreReport from './components/DreReport.jsx';
-import { PERMISSION_GROUPS, getDefaultPermissions } from './components/useEstoque.jsx';
+import { LOCAL_PERMISSION_KEYS, PERMISSION_GROUPS, ROLE_LABELS, USER_ROLES, getDefaultPermissions } from './constants/permissions.js';
+import { getSalesByUserReport, getDreReport } from './api/reports.js';
 
 // Dashboard components can be moved to their own file later
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
@@ -65,7 +66,6 @@ const AdminPage = ({ onLogout, currentUser }) => {
     const { theme, toggleTheme } = useTheme();
     const {
         dashboardData,
-        salesHistory,
         users,
         handleAddUser,
         handleDeleteUser,
@@ -79,8 +79,9 @@ const AdminPage = ({ onLogout, currentUser }) => {
         handleAddBanner,
         handleUpdateBanner,
         handleDeleteBanner,
-    } = useEstoqueContext();
-    const hasStockPermission = useMemo(() => currentUser?.permissions?.editProduct || currentUser?.permissions?.addProduct || currentUser?.permissions?.deleteProduct || ['admin', 'root', 'vendedor'].includes(currentUser.role), [currentUser]);
+    } = useAdminContext();
+    const { salesHistory } = useSalesContext();
+    const hasStockPermission = useMemo(() => currentUser?.permissions?.editProduct || currentUser?.permissions?.addProduct || currentUser?.permissions?.deleteProduct || [USER_ROLES.ADMIN, USER_ROLES.ROOT, USER_ROLES.USER].includes(currentUser.role), [currentUser]);
 
     // State and handlers that were in StockControl.jsx
     const [isUserManagementModalOpen, setIsUserManagementModalOpen] = useState(false);
@@ -121,8 +122,6 @@ const AdminPage = ({ onLogout, currentUser }) => {
     const [reportYear, setReportYear] = useState(new Date().getFullYear());
     const chartDragItem = useRef(null);
     const chartDragOverItem = useRef(null);
-
-    const API_URL = import.meta.env.VITE_API_URL || '';
 
     const initialChartsConfig = [
         { id: 'evolution', title: 'Evolução do Valor do Estoque (Custo)', visible: true, width: 'full' },
@@ -361,7 +360,6 @@ const AdminPage = ({ onLogout, currentUser }) => {
         setLoadingUserSalesReport(true);
         setUserSalesReportData(null);
         try {
-            const token = localStorage.getItem('boycell-token');
             const user = users.find(u => u.id == userSalesReportUserId);
             if (!user) {
                 toast.error('Vendedor não encontrado.');
@@ -369,13 +367,11 @@ const AdminPage = ({ onLogout, currentUser }) => {
                 return;
             }
     
-            const response = await fetch(`${API_URL}/api/reports/sales-by-user?userId=${userSalesReportUserId}&startDate=${userSalesReportStartDate}&endDate=${userSalesReportEndDate}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+            const data = await getSalesByUserReport({
+                userId: userSalesReportUserId,
+                startDate: userSalesReportStartDate,
+                endDate: userSalesReportEndDate,
             });
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.message || 'Erro ao gerar o relatório.');
-            }
             
             if (data.sales.length === 0) {
                 toast.error('Nenhuma venda encontrada para este vendedor no período selecionado.');
@@ -414,14 +410,10 @@ const AdminPage = ({ onLogout, currentUser }) => {
         setLoadingDre(true);
         setDreData(null);
         try {
-            const token = localStorage.getItem('boycell-token');
-            const response = await fetch(`${API_URL}/api/reports/dre?startDate=${dreStartDate}&endDate=${dreEndDate}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+            const data = await getDreReport({
+                startDate: dreStartDate,
+                endDate: dreEndDate,
             });
-            const data = await response.json();
-            if (!response.ok) {
-                throw new Error(data.message || 'Erro ao gerar o relatório DRE.');
-            }
             setDreData(data);
         } catch (error) {
             toast.error(error.message);
@@ -764,25 +756,25 @@ const AdminPage = ({ onLogout, currentUser }) => {
                     <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-2">
                         {users.map(user => {
                             const showManagementButtons = canManageUser(user);
-                            const userRoleClass = user.role === 'root' ? 'bg-red-500 text-white' : (user.role === 'admin' ? 'bg-green-500 text-black' : 'bg-blue-500 text-white');
+                            const userRoleClass = user.role === USER_ROLES.ROOT ? 'bg-red-500 text-white' : (user.role === USER_ROLES.ADMIN ? 'bg-green-500 text-black' : 'bg-blue-500 text-white');
                             return (
                                 <div key={user.id} className="flex items-center justify-between bg-gray-100 dark:bg-gray-800 p-3 rounded-lg">
                                     <div className="flex-grow min-w-0">
-                                        <p className="font-semibold text-gray-900 dark:text-white truncate">{user.name} <span className="text-xs text-gray-500 dark:text-gray-400">({user.title || user.role})</span></p>
+                                        <p className="font-semibold text-gray-900 dark:text-white truncate">{user.name} <span className="text-xs text-gray-500 dark:text-gray-400">({user.title || ROLE_LABELS[user.role] || user.role})</span></p>
                                         <p className="text-sm text-gray-400">{user.email}</p>
                                     </div>
                                     <div className="flex items-center gap-2">
-                                        <span className={`px-2 py-1 text-xs font-bold rounded-full ${userRoleClass}`}>{user.title || user.role}</span>
+                                        <span className={`px-2 py-1 text-xs font-bold rounded-full ${userRoleClass}`}>{user.title || ROLE_LABELS[user.role] || user.role}</span>
                                         {showManagementButtons && (<>
-                                            {currentUser.permissions?.resetUserPassword && user.role === 'vendedor' && (
+                                            {currentUser.permissions?.resetUserPassword && user.role === USER_ROLES.USER && (
                                             <button onClick={() => handleResetUserPassword(user.id, currentUser.name, currentUser)} className="text-yellow-400 hover:text-yellow-300 transition-colors" title="Resetar Senha">
                                                     <KeyRound size={18} />
                                                 </button>
                                             )}
-                                        <button onClick={() => handleOpenEditUserModal(user)} className="text-blue-400 hover:text-blue-300 transition-colors" title={`Editar ${user.role === 'admin' ? 'Administrador' : 'Vendedor'}`}>
+                                        <button onClick={() => handleOpenEditUserModal(user)} className="text-blue-400 hover:text-blue-300 transition-colors" title={`Editar ${user.role === USER_ROLES.ADMIN ? 'Administrador' : 'Vendedor'}`}>
                                                 <Edit size={18} />
                                             </button>
-                                        <button onClick={async () => await handleDeleteUser(user.id, currentUser.name, currentUser)} className="text-red-400 hover:text-red-300 transition-colors" title={`Excluir ${user.role === 'admin' ? 'Administrador' : 'Vendedor'}`}><Trash2 size={18} /></button>
+                                        <button onClick={async () => await handleDeleteUser(user.id, currentUser.name, currentUser)} className="text-red-400 hover:text-red-300 transition-colors" title={`Excluir ${user.role === USER_ROLES.ADMIN ? 'Administrador' : 'Vendedor'}`}><Trash2 size={18} /></button>
                                         </>)}
                                     </div>
                                 </div>
@@ -844,7 +836,12 @@ const AdminPage = ({ onLogout, currentUser }) => {
                                                             }}
                                                             className="form-checkbox h-4 w-4 text-blue-500 bg-gray-200 dark:bg-gray-800 border-gray-300 dark:border-gray-700 rounded focus:ring-blue-500"
                                                         />
-                                                        <span className="text-sm text-gray-700 dark:text-gray-300">{label}</span>
+                                                        <span className="text-sm text-gray-700 dark:text-gray-300">
+                                                            {label}
+                                                            <span className="ml-2 inline-flex rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                                                                {LOCAL_PERMISSION_KEYS.has(key) ? 'Local' : 'API'}
+                                                            </span>
+                                                        </span>
                                                     </label>
                                                 ))}
                                             </div>

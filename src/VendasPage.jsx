@@ -5,9 +5,10 @@ import { Toaster, toast } from 'react-hot-toast';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal.jsx';
 import { validateCPF, validatePhone } from './formatters.js';
-import { useEstoqueContext } from './EstoqueContext.jsx';
-import { PERMISSION_GROUPS } from './components/useEstoque.jsx';
+import { useProductsContext, useSalesContext, useServicesContext } from './EstoqueContext.jsx';
+import { PERMISSION_GROUPS, USER_ROLES } from './constants/permissions.js';
 import { useTheme } from './ThemeContext.jsx';
+import { searchClientByCpf } from './api/clients.js';
 
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
     const Icon = icon;
@@ -32,12 +33,9 @@ const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue
 const VendasPage = ({ onLogout, currentUser }) => {
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
-    const {
-        handleSale,
-        salesHistory,
-        estoque,
-        servicos
-    } = useEstoqueContext();
+    const { handleSale, salesHistory } = useSalesContext();
+    const { estoque } = useProductsContext();
+    const { servicos } = useServicesContext();
 
     const [carrinho, setCarrinho] = useState(() => {
         try {
@@ -84,8 +82,6 @@ const VendasPage = ({ onLogout, currentUser }) => {
     const [showVendidoMes, setShowVendidoMes] = useState(false);
     const [isSearchingClient, setIsSearchingClient] = useState(false);
 
-    const API_URL = import.meta.env.VITE_API_URL || '';
-
     const handleCpfChange = (e) => {
         const value = e.target.value;
         setCustomerCpf(value);
@@ -120,22 +116,17 @@ const VendasPage = ({ onLogout, currentUser }) => {
     
         try {
             setIsSearchingClient(true);
-            const token = localStorage.getItem('boycell-token');
-            const response = await fetch(`${API_URL}/api/clients/search?cpf=${customerCpf}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-    
-            if (response.status === 404) {
+            let clientData;
+            try {
+                clientData = await searchClientByCpf(customerCpf);
+            } catch (error) {
+                if (error.status !== 404) throw error;
                 toast.success('Cliente não encontrado. Preencha os dados para um novo cadastro.');
                 setCustomerName('');
                 setCustomerPhone('');
                 setCustomerEmail('');
                 return;
             }
-    
-            if (!response.ok) throw new Error('Erro ao buscar cliente.');
-    
-            const clientData = await response.json();
             setCustomerName(clientData.name);
             setCustomerPhone(clientData.phone || '');
             setCustomerEmail(clientData.email || '');
@@ -157,7 +148,7 @@ const VendasPage = ({ onLogout, currentUser }) => {
         const inicioDoMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
 
         // Admin/Vendedor/Root veem todas as vendas, outros papéis veem apenas as suas.
-        const vendasConsideradas = ['admin', 'root', 'vendedor'].includes(currentUser?.role)
+        const vendasConsideradas = [USER_ROLES.ADMIN, USER_ROLES.ROOT, USER_ROLES.USER].includes(currentUser?.role)
             ? salesHistory
             : salesHistory.filter(sale => sale.vendedor === currentUser?.name);
 
@@ -429,7 +420,7 @@ const VendasPage = ({ onLogout, currentUser }) => {
     const hasStockPermission = useMemo(() => {
         if (!currentUser) return false;
         // Garante que admin e root sempre tenham acesso
-        if (['admin', 'root', 'vendedor'].includes(currentUser.role)) return true;
+        if ([USER_ROLES.ADMIN, USER_ROLES.ROOT, USER_ROLES.USER].includes(currentUser.role)) return true;
         if (!currentUser?.permissions) return false;
 
         // Qualquer permissão dentro destes grupos garante o acesso ao botão de gerenciamento

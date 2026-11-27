@@ -3,8 +3,10 @@ import { Search, X, Edit, LogOut, ShoppingCart, Mail, Printer, Send, Banknote, C
 import { useNavigate } from 'react-router-dom';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal';
-import { useEstoqueContext } from './EstoqueContext.jsx';
+import { useProductsContext, useSalesContext, useServicesContext } from './EstoqueContext.jsx';
 import { useTheme } from './ThemeContext.jsx';
+import { validateCPF, validatePhone } from './formatters.js';
+import { searchClientByCpf } from '../api/clients.js';
 
 const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue, onToggle }) => {
     const Icon = icon;
@@ -29,14 +31,9 @@ const DashboardCard = ({ icon, title, value, colorClass, isToggleable, showValue
 const VendasPage = ({ onLogout, currentUser }) => {
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
-    const {
-        handleSale,
-        validateCPF,
-        validatePhone,
-        salesHistory,
-        estoque,
-        servicos
-    } = useEstoqueContext();
+    const { handleSale, salesHistory } = useSalesContext();
+    const { estoque } = useProductsContext();
+    const { servicos } = useServicesContext();
 
     const [carrinho, setCarrinho] = useState(() => {
         try {
@@ -82,8 +79,6 @@ const VendasPage = ({ onLogout, currentUser }) => {
     const [showVendidoHoje, setShowVendidoHoje] = useState(false);
     const [showVendasHoje, setShowVendasHoje] = useState(false);
     const [showVendidoMes, setShowVendidoMes] = useState(false);
-
-    const API_URL = import.meta.env.VITE_API_URL || '';
 
     const vendedorDashboardData = useMemo(() => {
         if (!salesHistory || !currentUser) {
@@ -142,25 +137,18 @@ const VendasPage = ({ onLogout, currentUser }) => {
 
         try {
             setIsSearchingClient(true);
-            const token = localStorage.getItem('boycell-token');
-            const response = await fetch(`${API_URL}/api/clients/search?cpf=${customerCpf}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-
-            if (response.status === 404) {
-                console.log('Cliente não encontrado. Preencha os dados para um novo cadastro.');
-                setCustomerName('');
-                setCustomerPhone('');
-                setCustomerEmail('');
-            }
-            else if (response.ok) {
-                const clientData = await response.json();
+            try {
+                const clientData = await searchClientByCpf(customerCpf);
                 setCustomerName(clientData.name);
                 setCustomerPhone(clientData.phone || '');
                 setCustomerEmail(clientData.email || '');
                 console.log(`Cliente "${clientData.name}" encontrado!`);
-            } else {
-                throw new Error('Erro ao buscar cliente.');
+            } catch (error) {
+                if (error.status !== 404) throw error;
+                console.log('Cliente não encontrado. Preencha os dados para um novo cadastro.');
+                setCustomerName('');
+                setCustomerPhone('');
+                setCustomerEmail('');
             }
         } catch (error) {
             console.error(error.message);

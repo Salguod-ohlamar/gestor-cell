@@ -1,6 +1,5 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { useEstoqueContext } from './components/EstoqueContext.jsx';
 
 const ProtectedRoute = ({
   user,

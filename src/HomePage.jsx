@@ -10,6 +10,9 @@ import WhatsAppButton from './components/WhatsAppButton.jsx';
 import LocationMap from './LocationMap.jsx';
 import BannerCarousel from './components/BannerCarousel.jsx';
 import Modal from './components/Modal.jsx';
+import { listProducts } from './api/products.js';
+import { listServices } from './api/services.js';
+import { listPublicBanners } from './api/banners.js';
 
 const navLinksData = [
   { title: 'Início', href: '#inicio' },
@@ -26,20 +29,19 @@ const HomePage = ({ onLoginClick }) => {
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const [isLgpdModalOpen, setIsLgpdModalOpen] = useState(false);
 
-    const API_URL = import.meta.env.VITE_API_URL || '';
-
     useEffect(() => {
         const loadData = async () => {
             setLoading(true);
             try {
-                // Fetch banners
-                const bannersResponse = await fetch(`${API_URL}/api/banners`);
-                if (bannersResponse.ok) setBanners(await bannersResponse.json());
-
-                // Fetch products
-                const productsResponse = await fetch(`${API_URL}/api/products`);
-                if (!productsResponse.ok) throw new Error('Falha ao buscar produtos.');
-                const products = await productsResponse.json();
+                const [loadedBanners, products, services] = await Promise.all([
+                    listPublicBanners().catch(error => {
+                        console.error('Erro ao carregar banners:', error);
+                        return null;
+                    }),
+                    listProducts(),
+                    listServices(),
+                ]);
+                if (loadedBanners) setBanners(loadedBanners);
 
                 const featuredProducts = products.filter(p => p.destaque === true);
                 const groupedProducts = featuredProducts.reduce((acc, product) => {
@@ -50,10 +52,6 @@ const HomePage = ({ onLoginClick }) => {
                 }, {});
                 setProductsByCategory(groupedProducts);
 
-                // Fetch services
-                const servicesResponse = await fetch(`${API_URL}/api/services`);
-                if (!servicesResponse.ok) throw new Error('Falha ao buscar serviços.');
-                const services = await servicesResponse.json();
                 setFeaturedServices(services.filter(s => s.destaque === true));
 
             } catch (error) {

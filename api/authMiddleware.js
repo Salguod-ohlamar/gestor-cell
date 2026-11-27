@@ -1,72 +1,86 @@
 import jwt from 'jsonwebtoken';
-import db from './db.js';
+import { usersRepository } from './repositories.js';
+import { API_PERMISSION_KEYS, getDefaultPermissions, USER_ROLES } from './permissions.js';
 import 'dotenv/config';
 
-const protect = (req, res, next) => {
-  let token;
-
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
-    try {
-      // Pega o token do cabeçalho (formato: "Bearer TOKEN")
-      token = req.headers.authorization.split(' ')[1];
-
-      // Verifica e decodifica o token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-      // Anexa os dados do usuário (do token) à requisição para uso posterior
-      req.user = decoded;
-      next();
-    } catch (error) {
-      console.error(error);
-      res.status(401).json({ message: 'Não autorizado, token inválido.' });
-    }
+const protect = async (req, res, next) => {
+  const authorization = req.headers.authorization;
+  if (!authorization || !authorization.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Não autorizado, sem token.' });
   }
 
+  const token = authorization.slice(7).trim();
   if (!token) {
-    res.status(401).json({ message: 'Não autorizado, sem token.' });
+    return res.status(401).json({ message: 'Não autorizado, sem token.' });
   }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (error) {
+    console.error(error);
+    return res.status(401).json({ message: 'Não autorizado, token inválido.' });
+  }
+
+  if (!decoded || typeof decoded !== 'object' || decoded.id === undefined || decoded.id === null) {
+    return res.status(401).json({ message: 'Não autorizado, token inválido.' });
+  }
+
+  let user;
+  try {
+    user = await usersRepository.findAuthDataById(decoded.id);
+  } catch (error) {
+    console.error('Erro ao carregar usuário autenticado:', error);
+    return res.status(500).json({ message: 'Erro no servidor ao validar autenticação.' });
+  }
+
+  if (!user) {
+    return res.status(401).json({ message: 'Não autorizado, usuário não encontrado.' });
+  }
+
+  const defaultPermissions = getDefaultPermissions(user.role);
+  const permissions = { ...defaultPermissions, ...(user.permissions || {}) };
+  if (user.role === USER_ROLES.ROOT) {
+    Object.keys(defaultPermissions).forEach(permission => { permissions[permission] = true; });
+  }
+
+  req.user = {
+    ...decoded,
+    id: user.id,
+    role: user.role,
+    name: user.name,
+    permissions,
+  };
+  return next();
 };
 
 const adminOnly = (roles) => (req, res, next) => {
     // O usuário 'root' tem acesso a tudo. Para outros, verifica se a role está na lista.
-    if (req.user.role !== 'root' && !roles.includes(req.user.role)) {
+    if (req.user.role !== USER_ROLES.ROOT && !roles.includes(req.user.role)) {
         return res.status(403).json({ message: 'Acesso negado. Permissão insuficiente.' });
     }
     next();
 };
 
-const hasPermission = (permission) => async (req, res, next) => {
+const hasPermission = (permission) => (req, res, next) => {
     if (!req.user) {
         return res.status(401).json({ message: 'Não autorizado.' });
     }
 
-    // O usuário root tem acesso a tudo
-    if (req.user.role === 'root') {
+    if (!API_PERMISSION_KEYS.has(permission)) {
+        console.error(`Permissão não classificada como permissão de API: ${permission}`);
+        return res.status(500).json({ message: 'Erro na configuração de autorização da API.' });
+    }
+
+    if (req.user.role === USER_ROLES.ROOT) {
         return next();
     }
 
-    // Otimização: Verifica primeiro se a permissão já existe no token JWT.
-    // Isso evita uma consulta desnecessária ao banco de dados na maioria das requisições.
-    if (req.user.permissions && req.user.permissions[permission] === true) {
+    if (req.user.permissions?.[permission] === true) {
         return next();
     }
 
-    try {
-        const { rows } = await db.query('SELECT permissions FROM users WHERE id = $1', [req.user.id]);
-        if (rows.length === 0) {
-            return res.status(401).json({ message: 'Usuário não encontrado.' });
-        }
-
-        const userPermissions = rows[0].permissions;
-        if (userPermissions && userPermissions[permission] === true) {
-            next();
-        } else {
-            res.status(403).json({ message: 'Acesso negado. Permissão específica insuficiente.' });
-        }
-    } catch (error) {
-        console.error('Erro ao verificar permissão:', error);
-        res.status(500).send('Erro no servidor ao verificar permissão.');
-    }
+    return res.status(403).json({ message: 'Acesso negado. Permissão específica insuficiente.' });
 };
 
 export { protect, adminOnly, hasPermission };

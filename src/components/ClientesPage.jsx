@@ -2,19 +2,15 @@ import React, { useState, useMemo } from 'react';
 import { ArrowLeft, LogOut, Search, Edit, Trash2, ChevronLeft, ChevronRight, History, RefreshCw, Mail, Send, Printer, Settings, Package, Sun, Moon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Modal from './Modal.jsx';
-import { useEstoqueContext } from './EstoqueContext.jsx';
+import { useClientsContext, useSalesContext } from './EstoqueContext.jsx';
 import ReciboVenda from './ReciboVenda.jsx';
 import { useTheme } from './ThemeContext.jsx';
 
 const ClientesPage = ({ onLogout, currentUser }) => {
     const { theme, toggleTheme } = useTheme();
     const navigate = useNavigate();
-    const {
-        clientes,
-        salesHistory,
-        handleUpdateCliente,
-        handleDeleteCliente,
-    } = useEstoqueContext();
+    const { clientes, handleUpdateCliente, handleDeleteCliente } = useClientsContext();
+    const { salesHistory } = useSalesContext();
     const [searchTerm, setSearchTerm] = useState('');
     const [currentPage, setCurrentPage] = useState(1);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);

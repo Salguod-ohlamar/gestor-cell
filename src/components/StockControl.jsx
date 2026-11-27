@@ -3,7 +3,7 @@ import { ArrowLeft, LogOut, PlusCircle, Search, Edit, FileDown, Printer, History
 import { useNavigate } from 'react-router-dom';
 import Modal from './Modal.jsx';
 import { useTheme } from './ThemeContext.jsx';
-import { useEstoqueContext } from './EstoqueContext.jsx';
+import { useProductsContext, useServicesContext } from './EstoqueContext.jsx';
 import DataTable from './DataTable.jsx';
 
 // ===================================================================
@@ -40,6 +40,8 @@ const servicosFallbackColumns = [
 // PÁGINA DE CONTROLE DE ESTOQUE
 // ===================================================================
 const StockControl = ({ onLogout, currentUser }) => {
+  const productData = useProductsContext();
+  const serviceData = useServicesContext();
   const {
     paginatedEstoque,
     sortConfig,
@@ -66,6 +68,8 @@ const StockControl = ({ onLogout, currentUser }) => {
     handleUpdateProduct,
     handleExportCSV,
     lowStockItems,
+  } = productData;
+  const {
     paginatedServicos,
     servicoSortConfig,
     handleServicoSort,
@@ -86,7 +90,7 @@ const StockControl = ({ onLogout, currentUser }) => {
     handleServicoInputChange,
     handleAddServico,
     handleUpdateServico,
-  } = useEstoqueContext();
+  } = serviceData;
 
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();

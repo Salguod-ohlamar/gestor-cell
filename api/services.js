@@ -1,0 +1,369 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { getDefaultPermissions, PERMISSION_GROUPS, USER_ROLES } from './permissions.js';
+import { AppError } from './errors.js';
+import {
+    authRepository,
+    bannersRepository,
+    clientsRepository,
+    productsRepository,
+    reportsRepository,
+    salesRepository,
+    servicesRepository,
+    usersRepository,
+} from './repositories.js';
+
+const mapProduct = (product, includeHistory = false) => ({
+    id: product.id,
+    nome: product.nome,
+    categoria: product.categoria,
+    marca: product.marca,
+    fornecedor: product.fornecedor,
+    emEstoque: product.em_estoque,
+    qtdaMinima: product.qtda_minima,
+    preco: parseFloat(String(product.preco).replace(',', '.')),
+    precoFinal: parseFloat(String(product.preco_final).replace(',', '.')),
+    markup: product.markup,
+    imagem: product.imagem,
+    destaque: !!product.destaque,
+    tempoDeGarantia: product.tempo_de_garantia,
+    ...(includeHistory ? { historico: product.historico } : {}),
+});
+
+const mapPublicProduct = product => ({
+    id: product.id,
+    nome: product.nome,
+    categoria: product.categoria,
+    marca: product.marca,
+    precoFinal: parseFloat(String(product.preco_final).replace(',', '.')),
+    imagem: product.imagem,
+    destaque: !!product.destaque,
+});
+
+const mapService = (service, includeHistory = false) => ({
+    id: service.id,
+    servico: service.servico,
+    fornecedor: service.fornecedor,
+    marca: service.marca,
+    tipoReparo: service.tipo_reparo,
+    tecnico: service.tecnico,
+    preco: parseFloat(String(service.preco).replace(',', '.')),
+    precoFinal: parseFloat(String(service.preco_final).replace(',', '.')),
+    markup: service.markup,
+    imagem: service.imagem,
+    destaque: !!service.destaque,
+    tempoDeGarantia: service.tempo_de_garantia,
+    ...(includeHistory ? { historico: service.historico } : {}),
+});
+
+const mapPublicService = service => ({
+    id: service.id,
+    servico: service.servico,
+    tipoReparo: service.tipo_reparo,
+    precoFinal: parseFloat(String(service.preco_final).replace(',', '.')),
+    imagem: service.imagem,
+    destaque: !!service.destaque,
+});
+
+export const productsService = {
+    async listPublic() {
+        return (await productsRepository.list()).map(mapPublicProduct);
+    },
+    async list(user) {
+        const includeHistory = user?.permissions?.viewProductHistory === true;
+        return (await productsRepository.list()).map(product => mapProduct(product, includeHistory));
+    },
+    async search(term, user) {
+        if (!term) return [];
+        const includeHistory = user?.permissions?.viewProductHistory === true;
+        return (await productsRepository.search(term)).map(product => mapProduct(product, includeHistory));
+    },
+    async create(input, user) {
+        const history = [{
+            data: new Date(),
+            acao: 'Produto Criado',
+            detalhes: `Produto "${input.nome}" criado com estoque inicial de ${input.emEstoque}.`,
+        }];
+        const row = await productsRepository.create([
+            input.nome, input.categoria, input.marca, input.fornecedor,
+            parseInt(input.emEstoque, 10), parseInt(input.qtdaMinima, 10),
+            parseFloat(input.preco), parseFloat(input.precoFinal), input.markup,
+            input.imagem, !!input.destaque, parseInt(input.tempoDeGarantia, 10) || 0,
+            JSON.stringify(history),
+        ]);
+        return mapProduct(row, user?.permissions?.viewProductHistory === true);
+    },
+    async update(id, input, user) {
+        const row = await productsRepository.update(id, [
+            input.nome, input.categoria, input.marca, input.fornecedor,
+            parseInt(input.emEstoque, 10), parseInt(input.qtdaMinima, 10),
+            parseFloat(input.preco), parseFloat(input.precoFinal), input.markup,
+            input.imagem, !!input.destaque, parseInt(input.tempoDeGarantia, 10) || 0,
+            JSON.stringify(input.historico),
+        ]);
+        if (!row) throw new AppError(404, 'Produto não encontrado.');
+        return mapProduct(row, user?.permissions?.viewProductHistory === true);
+    },
+    async delete(id) {
+        if (await productsRepository.hasSales(id)) {
+            throw new AppError(409, 'Não é possível excluir o produto pois ele possui vendas associadas.');
+        }
+        const result = await productsRepository.delete(id);
+        if (!result.rowCount) throw new AppError(404, 'Produto não encontrado.');
+        return { message: `Produto "${result.row.nome}" excluído com sucesso.` };
+    },
+};
+
+export const servicesService = {
+    async listPublic() {
+        return (await servicesRepository.list()).map(mapPublicService);
+    },
+    async list(user) {
+        const includeHistory = user?.permissions?.viewServiceHistory === true;
+        return (await servicesRepository.list()).map(service => mapService(service, includeHistory));
+    },
+    async search(term, user) {
+        if (!term) return [];
+        const includeHistory = user?.permissions?.viewServiceHistory === true;
+        return (await servicesRepository.search(term)).map(service => mapService(service, includeHistory));
+    },
+    async create(input, user) {
+        const history = [{
+            data: new Date(),
+            acao: 'Serviço Criado',
+            detalhes: `Serviço "${input.servico}" criado.`,
+        }];
+        const row = await servicesRepository.create([
+            input.servico, input.fornecedor, input.marca, input.tipoReparo, input.tecnico,
+            parseFloat(input.preco), parseFloat(input.precoFinal), input.markup, input.imagem,
+            !!input.destaque, parseInt(input.tempoDeGarantia, 10) || 0, JSON.stringify(history),
+        ]);
+        return mapService(row, user?.permissions?.viewServiceHistory === true);
+    },
+    async update(id, input, user) {
+        const row = await servicesRepository.update(id, [
+            input.servico, input.fornecedor, input.marca, input.tipoReparo, input.tecnico,
+            parseFloat(input.preco), parseFloat(input.precoFinal), input.markup, input.imagem,
+            !!input.destaque, parseInt(input.tempoDeGarantia, 10) || 0, JSON.stringify(input.historico),
+        ]);
+        if (!row) throw new AppError(404, 'Serviço não encontrado.');
+        return mapService(row, user?.permissions?.viewServiceHistory === true);
+    },
+    async delete(id) {
+        if (await servicesRepository.hasSales(id)) {
+            throw new AppError(409, 'Não é possível excluir o serviço pois ele possui vendas associadas.');
+        }
+        const result = await servicesRepository.delete(id);
+        if (!result.rowCount) throw new AppError(404, 'Serviço não encontrado.');
+        return { message: `Serviço "${result.row.servico}" excluído com sucesso.` };
+    },
+};
+
+export const bannersService = {
+    list: () => bannersRepository.list(true),
+    listAll: () => bannersRepository.list(false),
+    async create(input) {
+        return bannersRepository.create([
+            input.title, input.text, input.image_url, input.link_url, input.is_active, input.sort_order || 0,
+        ]);
+    },
+    async update(id, input) {
+        const row = await bannersRepository.update(id, [
+            input.title, input.text, input.image_url, input.link_url, input.is_active, input.sort_order || 0,
+        ]);
+        if (!row) throw new AppError(404, 'Banner não encontrado.');
+        return row;
+    },
+    async delete(id) {
+        const result = await bannersRepository.delete(id);
+        if (!result.rowCount) throw new AppError(404, 'Banner não encontrado.');
+        return { message: 'Banner excluído com sucesso.' };
+    },
+};
+
+export const authService = {
+    async login(input) {
+        const user = await authRepository.findUserByEmail(input.email.toLowerCase());
+        if (!user || !(await bcrypt.compare(input.password, user.password_hash))) {
+            throw new AppError(401, 'Credenciais inválidas.');
+        }
+        const permissions = { ...getDefaultPermissions(user.role), ...(user.permissions || {}) };
+        if (user.role === USER_ROLES.ROOT) {
+            Object.values(PERMISSION_GROUPS).forEach(group => {
+                Object.keys(group.permissions).forEach(permission => { permissions[permission] = true; });
+            });
+        }
+        const token = jwt.sign(
+            { id: user.id },
+            process.env.JWT_SECRET,
+            { expiresIn: '8h' },
+        );
+        const { password_hash, ...userWithoutPassword } = user;
+        return { token, user: { ...userWithoutPassword, permissions } };
+    },
+    async recover(input) {
+        const rows = await authRepository.findForRecovery(input.email.toLowerCase(), input.name.toLowerCase());
+        if (rows.length > 0) {
+            console.log(`Solicitação de recuperação de senha para: ${input.email}`);
+        } else {
+            console.log(`Tentativa falha de recuperação de senha para: ${input.email}`);
+        }
+        return { message: 'Se um usuário com esse email e nome existir, um link de recuperação foi enviado.' };
+    },
+};
+
+export const usersService = {
+    async create(input) {
+        const email = input.email.toLowerCase();
+        if (await usersRepository.findEmail(email)) throw new AppError(409, 'Este email já está cadastrado.');
+        const passwordHash = await bcrypt.hash(input.password, await bcrypt.genSalt(10));
+        const role = USER_ROLES.USER;
+        return usersRepository.create([
+            input.name, email, passwordHash, role, JSON.stringify(getDefaultPermissions(role)), input.title || 'Vendedor',
+        ]);
+    },
+    async resetPassword(id, requestingUser) {
+        const target = await usersRepository.findById(id);
+        if (!target) throw new AppError(404, 'Usuário não encontrado.');
+        if (target.role === USER_ROLES.ROOT) throw new AppError(403, 'Não é possível resetar a senha do usuário root.');
+        if (target.role === USER_ROLES.ADMIN && requestingUser.role !== USER_ROLES.ROOT) {
+            throw new AppError(403, 'Apenas o usuário root pode resetar a senha de um administrador.');
+        }
+        const newPassword = Math.random().toString(36).slice(-8);
+        const passwordHash = await bcrypt.hash(newPassword, await bcrypt.genSalt(10));
+        await usersRepository.setPassword(id, passwordHash);
+        return { message: `Senha de ${target.name} resetada com sucesso.`, newPassword };
+    },
+    async list(requestingUser) {
+        if (requestingUser.role !== USER_ROLES.ROOT && requestingUser.role !== USER_ROLES.ADMIN) return [];
+        return usersRepository.list(requestingUser);
+    },
+    async update(id, input, requestingUser) {
+        const target = await usersRepository.findById(id);
+        if (!target) throw new AppError(404, 'Usuário não encontrado.');
+        if (target.role === USER_ROLES.ROOT) throw new AppError(403, 'O usuário root não pode ser editado.');
+        if (requestingUser.role === USER_ROLES.USER && target.role === USER_ROLES.USER && requestingUser.id !== target.id) {
+            throw new AppError(403, 'Você não tem permissão para editar outros usuários.');
+        }
+        if (input.email && await usersRepository.findEmailExceptId(input.email.toLowerCase(), id)) {
+            throw new AppError(409, 'Este email já está em uso por outro usuário.');
+        }
+
+        const assignments = [];
+        const values = [];
+        const addField = (column, value) => {
+            values.push(value);
+            assignments.push(`${column} = $${values.length}`);
+        };
+        if (input.name) addField('name', input.name);
+        if (input.email) addField('email', input.email.toLowerCase());
+        if (input.title) addField('title', input.title);
+        if (input.role === USER_ROLES.ADMIN && requestingUser.role === USER_ROLES.ROOT) addField('role', input.role);
+        if (input.password) {
+            addField('password_hash', await bcrypt.hash(input.password, await bcrypt.genSalt(10)));
+        }
+        if (input.permissions && requestingUser.role === USER_ROLES.ROOT) {
+            addField('permissions', JSON.stringify(input.permissions));
+        }
+        if (assignments.length === 0) {
+            throw new AppError(400, 'Nenhum dado para atualizar foi fornecido.');
+        }
+        return usersRepository.update(id, { assignments, values });
+    },
+    async delete(id, requestingUser) {
+        const target = await usersRepository.findById(id);
+        if (!target) throw new AppError(404, 'Usuário não encontrado.');
+        if (target.role === USER_ROLES.ROOT) throw new AppError(403, 'O usuário root não pode ser excluído.');
+        if (target.role === USER_ROLES.ADMIN && requestingUser.role !== USER_ROLES.ROOT) {
+            throw new AppError(403, 'Apenas o usuário root pode excluir um administrador.');
+        }
+        await usersRepository.delete(id);
+        return { message: `Usuário "${target.name}" excluído com sucesso.` };
+    },
+};
+
+export const clientsService = {
+    async list() {
+        return (await clientsRepository.list()).map(client => ({
+            id: client.id,
+            name: client.name,
+            cpf: client.cpf,
+            phone: client.phone,
+            email: client.email,
+            lastPurchase: client.last_purchase || null,
+        }));
+    },
+    async create(input) {
+        if (await clientsRepository.findByCpf(input.cpf)) {
+            throw new AppError(409, 'Este CPF/CNPJ já está cadastrado.');
+        }
+        return clientsRepository.create([input.name, input.cpf, input.phone, input.email]);
+    },
+    async update(id, input) {
+        if (await clientsRepository.findByCpfExceptId(input.cpf, id)) {
+            throw new AppError(409, 'Este CPF/CNPJ já está em uso por outro cliente.');
+        }
+        const row = await clientsRepository.update(id, [input.name, input.cpf, input.phone, input.email]);
+        if (!row) throw new AppError(404, 'Cliente não encontrado.');
+        return {
+            id: row.id,
+            name: row.name,
+            cpf: row.cpf,
+            phone: row.phone,
+            email: row.email,
+            lastPurchase: row.last_purchase,
+        };
+    },
+    async delete(id) {
+        const clientName = await clientsRepository.deleteWithSales(id);
+        if (!clientName) throw new AppError(404, 'Cliente não encontrado.');
+        return { message: `Cliente "${clientName}" e todo o seu histórico foram excluídos com sucesso.` };
+    },
+    async search(cpf) {
+        const client = await clientsRepository.search(cpf);
+        if (!client) throw new AppError(404, 'Cliente não encontrado.');
+        return client;
+    },
+};
+
+export const salesService = {
+    list: requestingUser => salesRepository.list(requestingUser),
+    async create(input, requestingUser) {
+        const now = new Date();
+        const receiptCode = `BC-${now.getFullYear()}${(now.getMonth() + 1).toString().padStart(2, '0')}${now.getDate().toString().padStart(2, '0')}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+        const sale = await salesRepository.create(input, requestingUser.id, receiptCode);
+        return { id: sale.id, receiptCode, clienteId: sale.clienteId, date: sale.date, ...input };
+    },
+};
+
+export const reportsService = {
+    async salesByUser(query) {
+        const sales = (await reportsRepository.salesByUser(query.userId, query.startDate, query.endDate))
+            .map(sale => ({ ...sale, total: parseFloat(sale.total) }));
+        if (sales.length === 0) {
+            return { sales: [], totalVendido: 0, totalVendas: 0, totalsByPaymentMethod: {} };
+        }
+        return {
+            sales,
+            totalVendido: sales.reduce((total, sale) => total + sale.total, 0),
+            totalVendas: sales.length,
+        };
+    },
+    async dre(query) {
+        const [sales, costs] = await Promise.all([
+            reportsRepository.dreSales(query.startDate, query.endDate),
+            reportsRepository.dreCosts(query.startDate, query.endDate),
+        ]);
+        const totalRevenue = parseFloat(sales.total_revenue) || 0;
+        const totalDiscount = parseFloat(sales.total_discount) || 0;
+        const totalCost = parseFloat(costs.total_cost) || 0;
+        return {
+            period: { start: query.startDate, end: query.endDate },
+            receitaBruta: totalRevenue + totalDiscount,
+            deducoes: totalDiscount,
+            receitaLiquida: totalRevenue,
+            custoVendas: totalCost,
+            lucroBruto: totalRevenue - totalCost,
+        };
+    },
+};

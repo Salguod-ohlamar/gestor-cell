@@ -1,25 +1,17 @@
 import React, { useState } from 'react';
+import { login, recoverPassword } from '../api/auth.js';
 
-const LoginPage = ({ onLogin, handlePasswordRecovery }) => {
+const LoginPage = ({ onLogin }) => {
     const [modalView, setModalView] = useState('login'); // 'login' ou 'recover'
     const [loginEmail, setLoginEmail] = useState('');
     const [loginPassword, setLoginPassword] = useState('');
     const [recoverEmail, setRecoverEmail] = useState('');
     const [recoverName, setRecoverName] = useState('');
 
-    const API_URL = import.meta.env.VITE_API_URL || '';
-
     const handleLoginSubmit = async (e) => {
         e.preventDefault();
         try {
-            const response = await fetch(`${API_URL}/api/auth/login`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: loginEmail, password: loginPassword }),
-            });
-
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.message || 'Erro ao fazer login.');
+            const data = await login({ email: loginEmail, password: loginPassword });
 
             onLogin(data); // Pass the whole data object { user, token }
 
@@ -34,9 +26,12 @@ const LoginPage = ({ onLogin, handlePasswordRecovery }) => {
             console.error('Por favor, preencha e-mail e nome.');
             return;
         }
-        const success = await handlePasswordRecovery(recoverEmail, recoverName);
-        if (success) {
+        try {
+            const data = await recoverPassword({ email: recoverEmail, name: recoverName });
+            console.log(data.message);
             setModalView('login');
+        } catch (error) {
+            console.error(error.message);
         }
     };
 
