@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, X, ShoppingCart, Mail, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff } from 'lucide-react';
+import { Search, X, ShoppingCart, Printer, Send, Banknote, CreditCard, QrCode, DollarSign, ShoppingBag, Calendar, Eye, EyeOff } from 'lucide-react';
 import ReciboVenda from './ReciboVenda';
 import Modal from './Modal';
 import { useProductsContext, useSalesContext, useServicesContext } from './EstoqueContext.jsx';
@@ -417,7 +417,7 @@ const VendasPage = ({ onLogout, currentUser }) => {
 
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         {/* Coluna do Carrinho */}
-                        <div className="lg:col-span-1 bg-card text-card-foreground p-6 rounded-2xl shadow-xl flex flex-col h-fit lg:sticky top-24">
+                        <div className="order-2 flex h-fit flex-col rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-6 lg:sticky lg:top-24 lg:order-1 lg:col-span-1">
                             <h2 className="text-2xl font-bold text-blue-400 mb-4 flex items-center gap-2">
                                 <ShoppingCart size={24} />
                                 Carrinho
@@ -427,9 +427,9 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                     <p className="text-gray-500 text-center py-8">O carrinho está vazio.</p>
                                 ) : (
                                     carrinho.map(item => (
-                                        <div key={`${item.type}-${item.id}`} className="flex items-center gap-4 bg-background p-3 rounded-lg">
-                                            <img src={item.imagem} alt={item.nome || item.servico} className="w-12 h-12 object-cover rounded-md flex-shrink-0" />
-                                            <div className="flex-grow min-w-0">
+                                        <div key={`${item.type}-${item.id}`} className="grid grid-cols-[2.5rem_minmax(0,1fr)_4rem_2rem] items-center gap-2 rounded-lg bg-background p-2.5 sm:flex sm:gap-4 sm:p-3">
+                                            <img src={item.imagem} alt={item.nome || item.servico} className="h-10 w-10 flex-shrink-0 rounded-md object-cover sm:h-12 sm:w-12" />
+                                            <div className="min-w-0 sm:flex-grow">
                                                 <p className="font-semibold truncate text-foreground">{item.nome || item.servico}</p>
                                                 <p className="text-sm text-gray-500 dark:text-gray-400">{item.precoFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                             </div>
@@ -437,11 +437,11 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                                 type="number" 
                                                 value={item.quantity}
                                                 onChange={(e) => updateQuantity(item.id, item.type, parseInt(e.target.value))}
-                                                className="w-16 p-1 bg-input border border-border rounded-md text-center"
+                                                className="w-full rounded-md border border-border bg-input p-1 text-center sm:w-16"
                                                 min="1"
-                                                        max={item.type === 'produto' ? Number(item.emEstoque) : undefined}
+                                                max={item.type === 'produto' ? Number(item.emEstoque) : undefined}
                                             />
-                                            <button onClick={() => removeFromCart(item.id, item.type)} className="text-red-500 hover:text-red-400 p-1 flex-shrink-0">
+                                            <button onClick={() => removeFromCart(item.id, item.type)} aria-label={`Remover ${item.nome || item.servico}`} className="flex h-9 w-8 flex-shrink-0 items-center justify-center rounded-md p-1 text-red-500 hover:bg-red-500/10 hover:text-red-400 sm:h-auto sm:w-auto">
                                                 <X size={20} />
                                             </button>
                                         </div>
@@ -542,7 +542,7 @@ const VendasPage = ({ onLogout, currentUser }) => {
                         </div>
 
                         {/* Coluna de Produtos/Serviços */}
-                        <div className="lg:col-span-2 bg-card text-card-foreground p-6 rounded-2xl shadow-xl">
+                        <div className="order-1 rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-sm sm:p-6 lg:order-2 lg:col-span-2">
                             <div className="flex border-b border-border mb-4">
                                 <button 
                                     onClick={() => setActiveTab('produtos')} 
@@ -573,15 +573,16 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                         </div>
                                         <div className="space-y-2 overflow-y-auto max-h-[60vh] pr-2 pb-10">
                                             {produtoResults.map(p => (
-                                                <div key={p.id} className="flex items-center gap-4 p-3 bg-background rounded-lg hover:bg-muted/50">
-                                                    <img src={p.imagem} alt={p.nome} className="w-12 h-12 object-cover rounded-md flex-shrink-0" />
-                                                    <div className="flex-grow min-w-0">
+                                                <div key={p.id} className="flex items-center gap-3 rounded-lg bg-background p-3 hover:bg-muted/50 sm:gap-4">
+                                                    <img src={p.imagem} alt={p.nome} className="h-10 w-10 flex-shrink-0 rounded-md object-cover sm:h-12 sm:w-12" />
+                                                    <div className="min-w-0 flex-grow">
                                                         <p className="font-semibold truncate text-foreground">{p.nome}</p>
                                                         <p className="text-sm text-muted-foreground">{p.precoFinal.toLocaleString('pt-BR', { style: 'currency', 'currency': 'BRL' })} | Em Estoque: {Number(p.emEstoque)}</p>
                                                     </div>
                                                     {currentUser?.permissions?.createSale === true && (
-                                                        <button onClick={() => addToCart(p, 'produto')} className="px-3 py-1 bg-green-600 text-white rounded-full text-sm font-semibold hover:bg-green-700 flex-shrink-0">
-                                                            Adicionar
+                                                        <button onClick={() => addToCart(p, 'produto')} className="min-h-10 shrink-0 rounded-full bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700 sm:text-sm">
+                                                            <span className="sm:hidden">+</span>
+                                                            <span className="hidden sm:inline">Adicionar</span>
                                                         </button>
                                                     )}
                                                 </div>
@@ -603,15 +604,16 @@ const VendasPage = ({ onLogout, currentUser }) => {
                                         </div>
                                         <div className="space-y-2 overflow-y-auto max-h-[60vh] pr-2 pb-10">
                                             {servicoResults.map(s => (
-                                                <div key={s.id} className="flex items-center gap-4 p-3 bg-background rounded-lg hover:bg-muted/50">
-                                                    <img src={s.imagem} alt={s.servico} className="w-12 h-12 object-cover rounded-md flex-shrink-0" />
-                                                    <div className="flex-grow min-w-0">
+                                                <div key={s.id} className="flex items-center gap-3 rounded-lg bg-background p-3 hover:bg-muted/50 sm:gap-4">
+                                                    <img src={s.imagem} alt={s.servico} className="h-10 w-10 flex-shrink-0 rounded-md object-cover sm:h-12 sm:w-12" />
+                                                    <div className="min-w-0 flex-grow">
                                                         <p className="font-semibold truncate text-foreground">{s.servico}</p>
                                                         <p className="text-sm text-muted-foreground">{s.precoFinal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
                                                     </div>
                                                     {currentUser?.permissions?.createSale === true && (
-                                                        <button onClick={() => addToCart(s, 'servico')} className="px-3 py-1 bg-blue-600 text-white rounded-full text-sm font-semibold hover:bg-blue-700 flex-shrink-0">
-                                                            Adicionar
+                                                        <button onClick={() => addToCart(s, 'servico')} className="min-h-10 shrink-0 rounded-full bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 sm:text-sm">
+                                                            <span className="sm:hidden">+</span>
+                                                            <span className="hidden sm:inline">Adicionar</span>
                                                         </button>
                                                     )}
                                                 </div>

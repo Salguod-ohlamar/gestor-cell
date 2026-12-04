@@ -9,7 +9,7 @@ const WhatsAppButton = ({ phoneNumber, message }) => {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="fixed bottom-4 right-4 z-50 flex items-center justify-center rounded-full bg-green-500 p-4 text-white shadow-lg transition-transform hover:scale-110 hover:bg-green-600 sm:bottom-8 sm:right-8 sm:p-5"
+      className="safe-area-fixed-action fixed z-50 flex items-center justify-center rounded-full bg-green-500 p-4 text-white shadow-lg transition-transform hover:scale-110 hover:bg-green-600 sm:p-5"
       aria-label="Fale conosco no WhatsApp"
       title="Fale conosco no WhatsApp"
     >

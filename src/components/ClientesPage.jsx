@@ -166,7 +166,7 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    <div className="hidden overflow-x-auto md:block">
                         <table className="w-full text-left">
                             <thead className="border-b border-border bg-muted/50">
                                 <tr>
@@ -213,6 +213,67 @@ const ClientesPage = ({ onLogout, currentUser }) => {
                                 )}
                             </tbody>
                         </table>
+                    </div>
+
+                    <div className="space-y-3 md:hidden">
+                        {paginatedClientes.length > 0 ? paginatedClientes.map(cliente => (
+                            <article key={cliente.id} className="rounded-xl border border-border bg-background p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <h3 className="truncate font-semibold text-foreground">{cliente.name}</h3>
+                                        <p className="mt-1 break-all text-sm text-muted-foreground">{cliente.email || 'Sem e-mail cadastrado'}</p>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        {currentUser.permissions?.viewSalesHistory && (
+                                            <button
+                                                onClick={() => handleOpenHistoryModal(cliente)}
+                                                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-purple-600 hover:bg-purple-500/10 dark:text-purple-400"
+                                                title="Histórico de Compras"
+                                                aria-label={`Histórico de compras de ${cliente.name}`}
+                                            >
+                                                <History size={18} />
+                                            </button>
+                                        )}
+                                        {currentUser.permissions?.manageClients && (
+                                            <>
+                                                <button
+                                                    onClick={() => handleOpenEditModal(cliente)}
+                                                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-500/10 dark:text-blue-400"
+                                                    title="Editar Cliente"
+                                                    aria-label={`Editar ${cliente.name}`}
+                                                >
+                                                    <Edit size={18} />
+                                                </button>
+                                                <button
+                                                    onClick={async () => await handleDeleteCliente(cliente.id, currentUser.name)}
+                                                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-red-600 hover:bg-red-500/10 dark:text-red-400"
+                                                    title="Excluir Cliente"
+                                                    aria-label={`Excluir ${cliente.name}`}
+                                                >
+                                                    <Trash2 size={18} />
+                                                </button>
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+                                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-border pt-3 text-sm">
+                                    <div>
+                                        <dt className="text-xs text-muted-foreground">CPF/CNPJ</dt>
+                                        <dd className="mt-0.5 break-all">{cliente.cpf}</dd>
+                                    </div>
+                                    <div>
+                                        <dt className="text-xs text-muted-foreground">Telefone</dt>
+                                        <dd className="mt-0.5 break-all">{cliente.phone}</dd>
+                                    </div>
+                                    <div className="col-span-2">
+                                        <dt className="text-xs text-muted-foreground">Última compra</dt>
+                                        <dd className="mt-0.5">{new Date(cliente.lastPurchase).toLocaleDateString('pt-BR')}</dd>
+                                    </div>
+                                </dl>
+                            </article>
+                        )) : (
+                            <p className="py-8 text-center text-muted-foreground">Nenhum cliente encontrado.</p>
+                        )}
                     </div>
 
                     {totalPages > 1 && (

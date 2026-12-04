@@ -7,6 +7,28 @@
   margin: 0mm;
 }
 
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.safe-area-fixed-action {
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .safe-area-fixed-action {
+    bottom: calc(2rem + env(safe-area-inset-bottom));
+    right: calc(2rem + env(safe-area-inset-right));
+  }
+}
+
 /* Garante que o container do mapa tenha altura */
 .leaflet-container {
   height: 400px;
