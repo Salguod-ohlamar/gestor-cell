@@ -15,7 +15,7 @@ const Modal = ({ isOpen, onClose, children, size = 'md' }) => {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className={`bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-lg shadow-xl w-full ${sizeClasses[size]} flex flex-col max-h-[90vh]`}>
+      <DialogContent className={`bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-6 rounded-lg shadow-xl w-[calc(100%-2rem)] sm:w-full ${sizeClasses[size]} flex flex-col max-h-[90vh]`}>
         {/* O conteúdo do modal agora é passado diretamente aqui */}
         {/* O botão de fechar já vem embutido no DialogContent */}
         <div className="overflow-y-auto pr-4 -mr-4">{children}</div>
